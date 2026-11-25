@@ -160,6 +160,10 @@ def macros(n: dict) -> dict[str, str | None]:
         bots_here = get(lineups, lid, "bots")  # the lineup's two bots as one player, as the charts draw them
         r = get(bots_here, "rounds_won_per_game")
         m[f"{name}BotRounds"] = None if r is None else f"{r:.2f}"
+        # the median bank of a round won by the bots at this model's table, and how much more it is than the model's
+        bot_bank, own_bank = get(bots_here, "money_per_round_won", "median"), get(e, "money_per_round_won", "median")
+        m[f"{name}BotRoundMoney"] = money(bot_bank)
+        m[f"{name}BankGap"] = money(bot_bank - own_bank) if None not in (bot_bank, own_bank) else None
         bots["money"].append(get(bots_here, "money_per_round_won", "median"))
         bots["shown"].append(get(bots_here, "shown_at_correct_solve", "median"))
         bots["acc"].append(get(bots_here, "solve_accuracy"))
