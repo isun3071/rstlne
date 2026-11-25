@@ -97,7 +97,7 @@ def macros(n: dict) -> dict[str, str | None]:
         # moves a game: every move the seat played, bonus round included; refusals per 100 of them
         moves = get(e, "moves_per_game")
         m[f"{name}MovesPerGame"] = None if moves is None else f"{moves:.1f}"
-        m[f"{name}RefusalsPerHundred"] = (f"{100 * refused / (moves * e['games']):.1f}"
+        m[f"{name}RefusalsPerHundred"] = (f"{100 * refused / (moves * e['games']):.2f}"
                                           if moves and invalid is not None else None)
         wrong = get(e, "play", "wrong_solves")
         if wrong is not None:

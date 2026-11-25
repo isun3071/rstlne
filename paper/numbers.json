@@ -1,8 +1,8 @@
 {
  "meta": {
   "phase": "v6",
-  "made": "2026-11-16T15:46:57+00:00",
-  "commit": "6558d33",
+  "made": "2026-11-25T16:23:23+00:00",
+  "commit": "47c3b08",
   "lineups": [
    "2",
    "2t",
@@ -57,6 +57,7 @@
     "llm:openai/gpt-6.1-sol": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 21.4389,
      "win_rate": 0.4611,
      "win_ci95": [
       0.4028,
@@ -355,6 +356,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 19.9389,
      "win_rate": 0.2694,
      "win_ci95": [
       0.2306,
@@ -654,6 +656,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 20.0611,
      "win_rate": 0.2694,
      "win_ci95": [
       0.2306,
@@ -1019,6 +1022,7 @@
     "llm:openai/gpt-6.1-terra": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 20.0667,
      "win_rate": 0.4528,
      "win_ci95": [
       0.3889,
@@ -1317,6 +1321,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 19.6,
      "win_rate": 0.275,
      "win_ci95": [
       0.2333,
@@ -1616,6 +1621,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 19.9028,
      "win_rate": 0.2722,
      "win_ci95": [
       0.2333,
@@ -1981,6 +1987,7 @@
     "hybrid:openai/gpt-6-luna": {
      "kind": "hybrid",
      "games": 360,
+     "moves_per_game": 23.7194,
      "win_rate": 0.4056,
      "win_ci95": [
       0.3528,
@@ -2305,6 +2312,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.0528,
      "win_rate": 0.3056,
      "win_ci95": [
       0.275,
@@ -2602,6 +2610,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.1278,
      "win_rate": 0.2889,
      "win_ci95": [
       0.2556,
@@ -2965,6 +2974,7 @@
     "llm:openai/gpt-6-luna": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 15.1333,
      "win_rate": 0.1444,
      "win_ci95": [
       0.1,
@@ -3264,6 +3274,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.6889,
      "win_rate": 0.4056,
      "win_ci95": [
       0.3639,
@@ -3563,6 +3574,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.3056,
      "win_rate": 0.45,
      "win_ci95": [
       0.4028,
@@ -3928,6 +3940,7 @@
     "llm:deepseek/deepseek-v4.1-flash-1017": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 16.5222,
      "win_rate": 0.2361,
      "win_ci95": [
       0.1889,
@@ -4230,6 +4243,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.1028,
      "win_rate": 0.3778,
      "win_ci95": [
       0.3389,
@@ -4529,6 +4543,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.3167,
      "win_rate": 0.3861,
      "win_ci95": [
       0.3444,
@@ -4894,6 +4909,7 @@
     "llm:anthropic/claude-haiku-5.5": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 20.4417,
      "win_rate": 0.075,
      "win_ci95": [
       0.05,
@@ -5195,6 +5211,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 25.8639,
      "win_rate": 0.4333,
      "win_ci95": [
       0.3972,
@@ -5495,6 +5512,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 26.8722,
      "win_rate": 0.4917,
      "win_ci95": [
       0.4583,
@@ -5860,6 +5878,7 @@
     "llm:qwen/qwen3.8-flash": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 20.9389,
      "win_rate": 0.1639,
      "win_ci95": [
       0.125,
@@ -6165,6 +6184,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 25.5583,
      "win_rate": 0.4222,
      "win_ci95": [
       0.3833,
@@ -6464,6 +6484,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 25.4528,
      "win_rate": 0.4139,
      "win_ci95": [
       0.375,
@@ -6829,6 +6850,7 @@
     "llm:meta/muse-ember": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 20.5194,
      "win_rate": 0.2444,
      "win_ci95": [
       0.1944,
@@ -7127,6 +7149,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.25,
      "win_rate": 0.3611,
      "win_ci95": [
       0.3139,
@@ -7427,6 +7450,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.6056,
      "win_rate": 0.3944,
      "win_ci95": [
       0.3528,
@@ -7792,6 +7816,7 @@
     "hybrid:anthropic/claude-haiku-5.5": {
      "kind": "hybrid",
      "games": 360,
+     "moves_per_game": 23.1028,
      "win_rate": 0.3611,
      "win_ci95": [
       0.3167,
@@ -8114,6 +8139,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.1583,
      "win_rate": 0.3111,
      "win_ci95": [
       0.2833,
@@ -8411,6 +8437,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.1917,
      "win_rate": 0.3278,
      "win_ci95": [
       0.2972,
@@ -8774,6 +8801,7 @@
     "hybrid:openai/gpt-6.1-terra": {
      "kind": "hybrid",
      "games": 360,
+     "moves_per_game": 23.1194,
      "win_rate": 0.4417,
      "win_ci95": [
       0.3833,
@@ -9095,6 +9123,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.2917,
      "win_rate": 0.2639,
      "win_ci95": [
       0.2361,
@@ -9393,6 +9422,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.8444,
      "win_rate": 0.2944,
      "win_ci95": [
       0.2583,
@@ -9756,6 +9786,7 @@
     "hybrid:openai/gpt-6.1-terra+trust_fit": {
      "kind": "hybrid",
      "games": 360,
+     "moves_per_game": 22.3083,
      "win_rate": 0.4306,
      "win_ci95": [
       0.3639,
@@ -10078,6 +10109,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.425,
      "win_rate": 0.2778,
      "win_ci95": [
       0.2389,
@@ -10376,6 +10408,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 22.275,
      "win_rate": 0.2917,
      "win_ci95": [
       0.2556,
@@ -10740,6 +10773,7 @@
     "hybrid:openai/gpt-6-luna+trust_fit": {
      "kind": "hybrid",
      "games": 360,
+     "moves_per_game": 22.4583,
      "win_rate": 0.375,
      "win_ci95": [
       0.3278,
@@ -11062,6 +11096,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.5028,
      "win_rate": 0.3306,
      "win_ci95": [
       0.3028,
@@ -11359,6 +11394,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 23.1278,
      "win_rate": 0.2944,
      "win_ci95": [
       0.2611,
@@ -11723,6 +11759,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.4778,
      "win_rate": 0.5861,
      "win_ci95": [
       0.525,
@@ -12021,6 +12058,7 @@
     "llm:openai/gpt-6-luna #1": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 15.6139,
      "win_rate": 0.2056,
      "win_ci95": [
       0.1639,
@@ -12324,6 +12362,7 @@
     "llm:openai/gpt-6-luna #2": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 15.0556,
      "win_rate": 0.2083,
      "win_ci95": [
       0.1639,
@@ -12692,6 +12731,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.6472,
      "win_rate": 0.6583,
      "win_ci95": [
       0.6083,
@@ -12990,6 +13030,7 @@
     "llm:anthropic/claude-haiku-5.5 #1": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 22.3861,
      "win_rate": 0.1917,
      "win_ci95": [
       0.1528,
@@ -13292,6 +13333,7 @@
     "llm:anthropic/claude-haiku-5.5 #2": {
      "kind": "llm",
      "games": 360,
+     "moves_per_game": 22.7417,
      "win_rate": 0.15,
      "win_ci95": [
       0.1194,
@@ -13661,6 +13703,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 38.4917,
      "win_rate": 0.8833,
      "win_ci95": [
       0.8444,
@@ -13959,6 +14002,7 @@
     "decision:liquid/d1-ultra #1": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 21.5611,
      "win_rate": 0.0417,
      "win_ci95": [
       0.0222,
@@ -14258,6 +14302,7 @@
     "decision:liquid/d1-ultra #2": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 21.4833,
      "win_rate": 0.075,
      "win_ci95": [
       0.0444,
@@ -14622,6 +14667,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 35.6194,
      "win_rate": 0.8333,
      "win_ci95": [
       0.7806,
@@ -14921,6 +14967,7 @@
     "decision:openai/gpt-6-luna-decisions #1": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 15.9611,
      "win_rate": 0.0639,
      "win_ci95": [
       0.0389,
@@ -15218,6 +15265,7 @@
     "decision:openai/gpt-6-luna-decisions #2": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 16.1389,
      "win_rate": 0.1028,
      "win_ci95": [
       0.0722,
@@ -15581,6 +15629,7 @@
     "decision:liquid/d1-ultra": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 18.2889,
      "win_rate": 0.0194,
      "win_ci95": [
       0.0028,
@@ -15880,6 +15929,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.2417,
      "win_rate": 0.4917,
      "win_ci95": [
       0.4778,
@@ -16180,6 +16230,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.2361,
      "win_rate": 0.4889,
      "win_ci95": [
       0.475,
@@ -16546,6 +16597,7 @@
     "decision:openai/gpt-6-luna-decisions": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 13.6861,
      "win_rate": 0.0389,
      "win_ci95": [
       0.0167,
@@ -16842,6 +16894,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.2806,
      "win_rate": 0.475,
      "win_ci95": [
       0.4528,
@@ -17142,6 +17195,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.2139,
      "win_rate": 0.4861,
      "win_ci95": [
       0.4639,
@@ -17508,6 +17562,7 @@
     "decision:typesafe/jev-1.14": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 17.375,
      "win_rate": 0.0194,
      "win_ci95": [
       0.0056,
@@ -17801,6 +17856,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.35,
      "win_rate": 0.4833,
      "win_ci95": [
       0.4472,
@@ -18101,6 +18157,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.7611,
      "win_rate": 0.4972,
      "win_ci95": [
       0.4694,
@@ -18467,6 +18524,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 39.7694,
      "win_rate": 0.925,
      "win_ci95": [
       0.8889,
@@ -18765,6 +18823,7 @@
     "decision:typesafe/jev-1.14 #1": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 20.7917,
      "win_rate": 0.0417,
      "win_ci95": [
       0.025,
@@ -19058,6 +19117,7 @@
     "decision:typesafe/jev-1.14 #2": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 21.1833,
      "win_rate": 0.0333,
      "win_ci95": [
       0.0139,
@@ -19418,6 +19478,7 @@
     "decision:openai/gpt-6-luna-decisions@anthropic/claude-haiku-5.5": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 13.5,
      "win_rate": 0.0306,
      "win_ci95": [
       0.0083,
@@ -19714,6 +19775,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.2056,
      "win_rate": 0.4944,
      "win_ci95": [
       0.4778,
@@ -20014,6 +20076,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.0,
      "win_rate": 0.475,
      "win_ci95": [
       0.4583,
@@ -20380,6 +20443,7 @@
     "decision:liquid/d1-ultra@anthropic/claude-haiku-5.5": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 18.6333,
      "win_rate": 0.0222,
      "win_ci95": [
       0.0056,
@@ -20679,6 +20743,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.3778,
      "win_rate": 0.5194,
      "win_ci95": [
       0.4861,
@@ -20977,6 +21042,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.5361,
      "win_rate": 0.4583,
      "win_ci95": [
       0.4222,
@@ -21343,6 +21409,7 @@
     "decision:typesafe/jev-1.14@anthropic/claude-haiku-5.5": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 17.4028,
      "win_rate": 0.0194,
      "win_ci95": [
       0.0056,
@@ -21636,6 +21703,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.1667,
      "win_rate": 0.4917,
      "win_ci95": [
       0.4583,
@@ -21936,6 +22004,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 30.075,
      "win_rate": 0.4889,
      "win_ci95": [
       0.4556,
@@ -22302,6 +22371,7 @@
     "decision:google/gemini-decision-1": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 15.0778,
      "win_rate": 0.0681,
      "win_ci95": [
       0.0347,
@@ -22598,6 +22668,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 26.6528,
      "win_rate": 0.4736,
      "win_ci95": [
       0.4486,
@@ -22897,6 +22968,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 26.5417,
      "win_rate": 0.4583,
      "win_ci95": [
       0.4333,
@@ -23263,6 +23335,7 @@
     "decision:google/gemini-decision-1@anthropic/claude-haiku-5.5": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 15.1583,
      "win_rate": 0.0361,
      "win_ci95": [
       0.0139,
@@ -23560,6 +23633,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.0917,
      "win_rate": 0.4681,
      "win_ci95": [
       0.4472,
@@ -23859,6 +23933,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.3722,
      "win_rate": 0.4958,
      "win_ci95": [
       0.4681,
@@ -24225,6 +24300,7 @@
     "bot": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 31.4194,
      "win_rate": 0.7194,
      "win_ci95": [
       0.6556,
@@ -24524,6 +24600,7 @@
     "decision:google/gemini-decision-1 #1": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 17.525,
      "win_rate": 0.1528,
      "win_ci95": [
       0.1139,
@@ -24823,6 +24900,7 @@
     "decision:google/gemini-decision-1 #2": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 17.2806,
      "win_rate": 0.1278,
      "win_ci95": [
       0.0972,
@@ -25186,6 +25264,7 @@
     "decision:openai/gpt-6-luna-decisions@openai/gpt-6.1-terra": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 14.2528,
      "win_rate": 0.0944,
      "win_ci95": [
       0.0556,
@@ -25481,6 +25560,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 25.9694,
      "win_rate": 0.4528,
      "win_ci95": [
       0.4278,
@@ -25781,6 +25861,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 26.1333,
      "win_rate": 0.4528,
      "win_ci95": [
       0.4278,
@@ -26147,6 +26228,7 @@
     "decision:liquid/d1-ultra@openai/gpt-6.1-terra": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 18.4472,
      "win_rate": 0.0278,
      "win_ci95": [
       0.0111,
@@ -26444,6 +26526,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 28.6333,
      "win_rate": 0.4667,
      "win_ci95": [
       0.4278,
@@ -26744,6 +26827,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.2278,
      "win_rate": 0.5056,
      "win_ci95": [
       0.4694,
@@ -27110,6 +27194,7 @@
     "decision:typesafe/jev-1.14@openai/gpt-6.1-terra": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 17.2083,
      "win_rate": 0.0139,
      "win_ci95": [
       0.0028,
@@ -27401,6 +27486,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.5083,
      "win_rate": 0.4944,
      "win_ci95": [
       0.4639,
@@ -27701,6 +27787,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 29.6694,
      "win_rate": 0.4917,
      "win_ci95": [
       0.4583,
@@ -28067,6 +28154,7 @@
     "decision:google/gemini-decision-1@openai/gpt-6.1-terra": {
      "kind": "decision",
      "games": 360,
+     "moves_per_game": 15.6667,
      "win_rate": 0.1194,
      "win_ci95": [
       0.075,
@@ -28358,6 +28446,7 @@
     "bot #1": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.7111,
      "win_rate": 0.4333,
      "win_ci95": [
       0.4083,
@@ -28657,6 +28746,7 @@
     "bot #2": {
      "kind": "bot",
      "games": 360,
+     "moves_per_game": 24.9972,
      "win_rate": 0.4472,
      "win_ci95": [
       0.4194,
