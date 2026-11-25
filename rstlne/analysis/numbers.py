@@ -166,8 +166,10 @@ def lineup(folder: Path) -> dict:
             d["cost"].append((usage[seat] or {}).get("cost") or 0.0)
             d["output_tokens"].append((usage[seat] or {}).get("completion_tokens") or 0)
             for k in ("rounds_won", "tries", "wrong", "cons", "cons_hit", "vow", "vow_hit", "spins", "bankrupt",
-                      "lose_a_turn", "lost_to_bankrupt"):
+                      "lose_a_turn", "lost_to_bankrupt", "moves"):
                 d[k].append(0)
+        for a in g.actions:  # every move a seat played, bonus round included
+            E[g.names[a["seat"]]]["moves"][-1] += 1
         for number, actions in g.rounds().items():
             for a in actions:
                 d, kind, res, st = E[g.names[a["seat"]]], a["action"]["kind"], a["result"], a["state"]
@@ -211,7 +213,7 @@ def lineup(folder: Path) -> dict:
         per_game = lambda k: _r(sum(d[k]) / g)  # noqa: E731
         tries = sum(d["tries"])
         entrants[e["entrant"]] = {
-            "kind": d["kind"], "games": g,
+            "kind": d["kind"], "games": g, "moves_per_game": per_game("moves"),
             "win_rate": e["win_rate"], "win_ci95": e["ci95"]["win_rate"], "win_rate_by_seat": e["win_rate_by_seat"],
             "place": summary(d["place"]), "places": [_r(sum(x[q] for x in d["share"]) / g) for q in range(3)],
             "rounds_won_per_game": per_game("rounds_won"), "solve_tries_per_game": per_game("tries"),

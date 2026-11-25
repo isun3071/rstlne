@@ -33,6 +33,20 @@ def test_each_entrant_gets_wins_places_solving_money_letters_and_cost(played):
         assert e["cost"]["mean"] >= 0
 
 
+def test_moves_a_game_count_every_move_a_seat_played_bonus_round_included(played):
+    from rstlne.analysis import common
+    counted = {}
+    games = list(common.games(played))
+    for g in games:
+        for a in g.actions:
+            counted[g.names[a["seat"]]] = counted.get(g.names[a["seat"]], 0) + 1
+    ents = numbers.lineup(played)["entrants"]
+    for name, e in ents.items():
+        assert e["moves_per_game"] == pytest.approx(counted.get(name, 0) / len(games), abs=1e-4)
+    assert sum(e["moves_per_game"] for e in ents.values()) * len(games) == pytest.approx(
+        sum(len(g.actions) for g in games), abs=1e-2)
+
+
 def test_entrant_win_rates_and_intervals_match_the_tournament_report(played):
     report = {e["entrant"]: e for e in tournament.report(played)["entrants"]}
     for name, e in numbers.lineup(played)["entrants"].items():

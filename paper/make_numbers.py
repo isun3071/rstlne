@@ -94,6 +94,11 @@ def macros(n: dict) -> dict[str, str | None]:
             refused = sum(v for k, v in invalid.items() if k not in NOT_REFUSED)
             m[f"{name}Refusals"] = f"{refused:,}"
             m[f"{name}RefusalsPerGame"] = f"{refused / e['games']:.2f}"
+        # moves a game: every move the seat played, bonus round included; refusals per 100 of them
+        moves = get(e, "moves_per_game")
+        m[f"{name}MovesPerGame"] = None if moves is None else f"{moves:.1f}"
+        m[f"{name}RefusalsPerHundred"] = (f"{100 * refused / (moves * e['games']):.1f}"
+                                          if moves and invalid is not None else None)
         wrong = get(e, "play", "wrong_solves")
         if wrong is not None:
             total = sum(wrong.values())
