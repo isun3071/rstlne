@@ -58,6 +58,32 @@ def get(d, *path):
     return d
 
 
+# Table 7.2's grid: each model alone against two bots, in order of games won, as (macro name, (lineup, entrant))
+GRID_MODELS = [("Sol", ("2", "llm:openai/gpt-6.1-sol")), ("Terra", ("2t", "llm:openai/gpt-6.1-terra")),
+               ("Ember", ("3m", "llm:meta/muse-ember")), ("DeepSeek", ("3c", "llm:deepseek/deepseek-v4.1-flash-1017")),
+               ("Qwen", ("3r", "llm:qwen/qwen3.8-flash")), ("Luna", ("3b", "llm:openai/gpt-6-luna")),
+               ("Haiku", ("3d", "llm:anthropic/claude-haiku-5.5"))]
+
+
+def grid(pairs: list[dict], models=GRID_MODELS) -> dict[str, str | None]:
+    """Grid{Row}{Column}: the row model minus the column model, set by set, in points, for every row above its column.
+    A pair stored the other way round is flipped. A gap whose 95% interval leaves out zero is bold."""
+    found = {(tuple(p["a"]), tuple(p["b"])): p for p in pairs}
+    m = {}
+    for i, (rname, r) in enumerate(models):
+        for cname, c in models[i + 1:]:
+            p, sign = found.get((r, c)), 1
+            if p is None:
+                p, sign = found.get((c, r)), -1
+            if p is None:
+                m[f"Grid{rname}{cname}"] = None
+                continue
+            lo, hi = sorted(sign * x for x in p["ci95"])
+            cell = pts(sign * p["diff"])
+            m[f"Grid{rname}{cname}"] = f"\\textbf{{{cell}}}" if lo > 0 or hi < 0 else cell
+    return m
+
+
 def macros(n: dict) -> dict[str, str | None]:
     m: dict[str, str | None] = {}
     lineups = n["lineups"]
@@ -321,6 +347,7 @@ def macros(n: dict) -> dict[str, str | None]:
         key = "Pair" + "".join("".join(c for c in w if c.isalpha()).capitalize() for w in words)  # TeX macro names are letters only
         m[key] = pts(p["diff"])
         m[key + "CI"] = f"{pts(p['ci95'][0])} to {pts(p['ci95'][1])}" if p.get("ci95") else None
+    m.update(grid(n["pairs"]))
     return m
 
 
