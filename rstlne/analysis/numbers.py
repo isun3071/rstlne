@@ -153,6 +153,7 @@ def pool_seats(E: dict, names: Sequence[str]) -> dict | None:
     games, won, tries = len(cat("rounds_won")), sum(cat("rounds_won")), sum(cat("tries"))
     return {"seats": len(names), "seat_games": games, "rounds_won_per_game": _r(won / games) if games else None,
             "solve_accuracy": _r(won / tries) if tries else None,
+            "wrong_solves_per_game": _r(sum(cat("wrong")) / games) if games else None,
             "shown_at_correct_solve": summary(cat("shown_right")), "money_per_round_won": summary(cat("round_money"))}
 
 

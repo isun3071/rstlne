@@ -162,6 +162,8 @@ def macros(n: dict) -> dict[str, str | None]:
         m[f"{name}BotRounds"] = None if r is None else f"{r:.2f}"
         bots["money"].append(get(bots_here, "money_per_round_won", "median"))
         bots["shown"].append(get(bots_here, "shown_at_correct_solve", "median"))
+        bots["acc"].append(get(bots_here, "solve_accuracy"))
+        bots["wrong"].append(get(bots_here, "wrong_solves_per_game"))
         bc = get(n, "letters", "rows", lid, "bot", "consonant")
         bots["hit"].append(get(bc, "hit"))
         bots["judge"].append(get(bc, "judge"))
@@ -198,6 +200,8 @@ def macros(n: dict) -> dict[str, str | None]:
     m["BotRoundMoneyRange"] = span(bots["money"], lambda x: f"\\${x:,.0f}")
     for k in ("shown", "hit", "judge", "top"):
         m[f"Bot{k.capitalize()}Range"] = span(bots[k], lambda x: f"{100 * x:.0f}")
+    m["BotAccRange"] = span(bots["acc"], lambda x: f"{100 * x:.0f}")  # right solves, % (Table 7.3's bot row)
+    m["BotWrongRange"] = span(bots["wrong"], lambda x: f"{x:.2f}")  # wrong solves a game, per bot
     # Section 8: each seat against each bot in its lineup, how often it tries to solve, the hybrids' asks, the decision
     # seats' wedges and letters, and the bot against two copies of a seat
     for name, (lid, key) in ALONE.items():
