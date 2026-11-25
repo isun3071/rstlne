@@ -182,6 +182,7 @@ def macros(n: dict) -> dict[str, str | None]:
             m[f"{name}VsBotsCI"] = "; ".join(f"{pts(g['ci95'][0], 0)} to {pts(g['ci95'][1], 0)}" for g in gaps)
         tries = get(e, "solve_tries_per_game")
         m[f"{name}Tries"] = None if tries is None else f"{tries:.2f}"
+        m[f"{name}TriesAll"] = None if tries is None else f"{round(tries * e['games']):,}"  # main-round solve attempts in all
         asks = get(e, "play", "hybrid_asks")
         if asks:
             m[f"{name}AskFit"] = pct(asks.get("fitting_share"), 0)
