@@ -1,7 +1,7 @@
 {
  "meta": {
   "phase": "v6",
-  "made": "2026-11-25T16:23:23+00:00",
+  "made": "2026-11-25T16:54:46+00:00",
   "commit": "47c3b08",
   "lineups": [
    "2",
@@ -29491,6 +29491,193 @@
    "ci95": [
     0.0167,
     0.125
+   ]
+  },
+  {
+   "label": "Sol minus Ember",
+   "a": [
+    "2",
+    "llm:openai/gpt-6.1-sol"
+   ],
+   "b": [
+    "3m",
+    "llm:meta/muse-ember"
+   ],
+   "sets": 60,
+   "diff": 0.2167,
+   "ci95": [
+    0.1472,
+    0.2861
+   ]
+  },
+  {
+   "label": "Sol minus DeepSeek",
+   "a": [
+    "2",
+    "llm:openai/gpt-6.1-sol"
+   ],
+   "b": [
+    "3c",
+    "llm:deepseek/deepseek-v4.1-flash-1017"
+   ],
+   "sets": 60,
+   "diff": 0.225,
+   "ci95": [
+    0.1556,
+    0.2944
+   ]
+  },
+  {
+   "label": "Sol minus Qwen 3.8 Flash",
+   "a": [
+    "2",
+    "llm:openai/gpt-6.1-sol"
+   ],
+   "b": [
+    "3r",
+    "llm:qwen/qwen3.8-flash"
+   ],
+   "sets": 60,
+   "diff": 0.2972,
+   "ci95": [
+    0.2306,
+    0.3639
+   ]
+  },
+  {
+   "label": "Sol minus Luna",
+   "a": [
+    "2",
+    "llm:openai/gpt-6.1-sol"
+   ],
+   "b": [
+    "3b",
+    "llm:openai/gpt-6-luna"
+   ],
+   "sets": 60,
+   "diff": 0.3167,
+   "ci95": [
+    0.2556,
+    0.3778
+   ]
+  },
+  {
+   "label": "Sol minus Haiku",
+   "a": [
+    "2",
+    "llm:openai/gpt-6.1-sol"
+   ],
+   "b": [
+    "3d",
+    "llm:anthropic/claude-haiku-5.5"
+   ],
+   "sets": 60,
+   "diff": 0.3861,
+   "ci95": [
+    0.325,
+    0.4472
+   ]
+  },
+  {
+   "label": "Terra minus Ember",
+   "a": [
+    "2t",
+    "llm:openai/gpt-6.1-terra"
+   ],
+   "b": [
+    "3m",
+    "llm:meta/muse-ember"
+   ],
+   "sets": 60,
+   "diff": 0.2083,
+   "ci95": [
+    0.1306,
+    0.2833
+   ]
+  },
+  {
+   "label": "Terra minus DeepSeek",
+   "a": [
+    "2t",
+    "llm:openai/gpt-6.1-terra"
+   ],
+   "b": [
+    "3c",
+    "llm:deepseek/deepseek-v4.1-flash-1017"
+   ],
+   "sets": 60,
+   "diff": 0.2167,
+   "ci95": [
+    0.1444,
+    0.2917
+   ]
+  },
+  {
+   "label": "Terra minus Qwen 3.8 Flash",
+   "a": [
+    "2t",
+    "llm:openai/gpt-6.1-terra"
+   ],
+   "b": [
+    "3r",
+    "llm:qwen/qwen3.8-flash"
+   ],
+   "sets": 60,
+   "diff": 0.2889,
+   "ci95": [
+    0.2167,
+    0.3639
+   ]
+  },
+  {
+   "label": "Terra minus Luna",
+   "a": [
+    "2t",
+    "llm:openai/gpt-6.1-terra"
+   ],
+   "b": [
+    "3b",
+    "llm:openai/gpt-6-luna"
+   ],
+   "sets": 60,
+   "diff": 0.3083,
+   "ci95": [
+    0.2444,
+    0.3722
+   ]
+  },
+  {
+   "label": "Terra minus Haiku",
+   "a": [
+    "2t",
+    "llm:openai/gpt-6.1-terra"
+   ],
+   "b": [
+    "3d",
+    "llm:anthropic/claude-haiku-5.5"
+   ],
+   "sets": 60,
+   "diff": 0.3778,
+   "ci95": [
+    0.3139,
+    0.4417
+   ]
+  },
+  {
+   "label": "DeepSeek minus Haiku",
+   "a": [
+    "3c",
+    "llm:deepseek/deepseek-v4.1-flash-1017"
+   ],
+   "b": [
+    "3d",
+    "llm:anthropic/claude-haiku-5.5"
+   ],
+   "sets": 60,
+   "diff": 0.1611,
+   "ci95": [
+    0.1139,
+    0.2111
    ]
   },
   {
