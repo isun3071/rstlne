@@ -151,7 +151,8 @@ def macros(n: dict) -> dict[str, str | None]:
         m[f"{name}ConsHit"] = pct(get(c, "hit"), 0)
         m[f"{name}ConsJudge"] = pct(get(c, "judge"), 0)
         m[f"{name}ConsTop"] = pct(get(c, "top"), 0)
-        m[f"{name}ConsBeat"] = pts(c["hit"] - c["judge"], 0) if c else None
+        # the gap between the two percentages as printed, so it matches what a reader subtracts from the table
+        m[f"{name}ConsBeat"] = pts((round(100 * c["hit"]) - round(100 * c["judge"])) / 100, 0) if c else None
         cats = get(n, "reading_gap", "lineups", lid, "players", key, "categories") or {}
         for k, label in gap_kinds.items():
             m[f"{name}Gap{k}"] = pct(get(cats, label, "share"), 0)
