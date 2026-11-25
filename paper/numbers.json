@@ -1,7 +1,7 @@
 {
  "meta": {
   "phase": "v6",
-  "made": "2026-11-25T16:54:46+00:00",
+  "made": "2026-11-25T17:39:22+00:00",
   "commit": "47c3b08",
   "lineups": [
    "2",
@@ -959,6 +959,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.0306,
     "solve_accuracy": 0.9763,
+    "wrong_solves_per_game": 0.025,
     "shown_at_correct_solve": {
      "n": 742,
      "mean": 0.6198,
@@ -1924,6 +1925,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 0.975,
     "solve_accuracy": 0.9764,
+    "wrong_solves_per_game": 0.0236,
     "shown_at_correct_solve": {
      "n": 702,
      "mean": 0.6243,
@@ -2911,6 +2913,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.2125,
     "solve_accuracy": 0.9743,
+    "wrong_solves_per_game": 0.0319,
     "shown_at_correct_solve": {
      "n": 873,
      "mean": 0.6237,
@@ -3877,6 +3880,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.2278,
     "solve_accuracy": 0.98,
+    "wrong_solves_per_game": 0.025,
     "shown_at_correct_solve": {
      "n": 884,
      "mean": 0.6291,
@@ -4846,6 +4850,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.1097,
     "solve_accuracy": 0.9792,
+    "wrong_solves_per_game": 0.0236,
     "shown_at_correct_solve": {
      "n": 799,
      "mean": 0.625,
@@ -5815,6 +5820,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.5639,
     "solve_accuracy": 0.9851,
+    "wrong_solves_per_game": 0.0236,
     "shown_at_correct_solve": {
      "n": 1126,
      "mean": 0.6484,
@@ -6787,6 +6793,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.4431,
     "solve_accuracy": 0.9765,
+    "wrong_solves_per_game": 0.0347,
     "shown_at_correct_solve": {
      "n": 1039,
      "mean": 0.6645,
@@ -7753,6 +7760,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.2472,
     "solve_accuracy": 0.9719,
+    "wrong_solves_per_game": 0.0361,
     "shown_at_correct_solve": {
      "n": 898,
      "mean": 0.6313,
@@ -8738,6 +8746,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.2917,
     "solve_accuracy": 0.9748,
+    "wrong_solves_per_game": 0.0333,
     "shown_at_correct_solve": {
      "n": 930,
      "mean": 0.633,
@@ -9723,6 +9732,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.1667,
     "solve_accuracy": 0.9756,
+    "wrong_solves_per_game": 0.0292,
     "shown_at_correct_solve": {
      "n": 840,
      "mean": 0.6235,
@@ -10710,6 +10720,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.1389,
     "solve_accuracy": 0.9693,
+    "wrong_solves_per_game": 0.0361,
     "shown_at_correct_solve": {
      "n": 820,
      "mean": 0.6241,
@@ -11696,6 +11707,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.225,
     "solve_accuracy": 0.9724,
+    "wrong_solves_per_game": 0.0347,
     "shown_at_correct_solve": {
      "n": 882,
      "mean": 0.6285,
@@ -12668,6 +12680,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 1.2528,
     "solve_accuracy": 0.9657,
+    "wrong_solves_per_game": 0.0444,
     "shown_at_correct_solve": {
      "n": 451,
      "mean": 0.62,
@@ -13640,6 +13653,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 1.9139,
     "solve_accuracy": 0.9759,
+    "wrong_solves_per_game": 0.0472,
     "shown_at_correct_solve": {
      "n": 689,
      "mean": 0.6443,
@@ -14604,6 +14618,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 2.7778,
     "solve_accuracy": 0.9823,
+    "wrong_solves_per_game": 0.05,
     "shown_at_correct_solve": {
      "n": 1000,
      "mean": 0.6572,
@@ -15566,6 +15581,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 2.0361,
     "solve_accuracy": 0.9645,
+    "wrong_solves_per_game": 0.075,
     "shown_at_correct_solve": {
      "n": 733,
      "mean": 0.5987,
@@ -16534,6 +16550,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.7833,
     "solve_accuracy": 0.9757,
+    "wrong_solves_per_game": 0.0444,
     "shown_at_correct_solve": {
      "n": 1284,
      "mean": 0.6559,
@@ -17499,6 +17516,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.5806,
     "solve_accuracy": 0.9802,
+    "wrong_solves_per_game": 0.0319,
     "shown_at_correct_solve": {
      "n": 1138,
      "mean": 0.6182,
@@ -18461,6 +18479,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.8194,
     "solve_accuracy": 0.9725,
+    "wrong_solves_per_game": 0.0514,
     "shown_at_correct_solve": {
      "n": 1310,
      "mean": 0.632,
@@ -19415,6 +19434,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 3.0083,
     "solve_accuracy": 0.9774,
+    "wrong_solves_per_game": 0.0694,
     "shown_at_correct_solve": {
      "n": 1083,
      "mean": 0.6255,
@@ -20380,6 +20400,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.6889,
     "solve_accuracy": 0.9814,
+    "wrong_solves_per_game": 0.0319,
     "shown_at_correct_solve": {
      "n": 1216,
      "mean": 0.6173,
@@ -21346,6 +21367,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.8083,
     "solve_accuracy": 0.9724,
+    "wrong_solves_per_game": 0.0514,
     "shown_at_correct_solve": {
      "n": 1302,
      "mean": 0.6482,
@@ -22308,6 +22330,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.8097,
     "solve_accuracy": 0.9738,
+    "wrong_solves_per_game": 0.0486,
     "shown_at_correct_solve": {
      "n": 1303,
      "mean": 0.633,
@@ -23272,6 +23295,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.4444,
     "solve_accuracy": 0.9674,
+    "wrong_solves_per_game": 0.0486,
     "shown_at_correct_solve": {
      "n": 1040,
      "mean": 0.6135,
@@ -24237,6 +24261,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.5917,
     "solve_accuracy": 0.9663,
+    "wrong_solves_per_game": 0.0556,
     "shown_at_correct_solve": {
      "n": 1146,
      "mean": 0.623,
@@ -25201,6 +25226,7 @@
     "seat_games": 360,
     "rounds_won_per_game": 1.8333,
     "solve_accuracy": 0.9649,
+    "wrong_solves_per_game": 0.0667,
     "shown_at_correct_solve": {
      "n": 660,
      "mean": 0.5937,
@@ -26165,6 +26191,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.4181,
     "solve_accuracy": 0.978,
+    "wrong_solves_per_game": 0.0319,
     "shown_at_correct_solve": {
      "n": 1021,
      "mean": 0.6107,
@@ -27131,6 +27158,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.7708,
     "solve_accuracy": 0.9778,
+    "wrong_solves_per_game": 0.0403,
     "shown_at_correct_solve": {
      "n": 1275,
      "mean": 0.6545,
@@ -28091,6 +28119,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.7931,
     "solve_accuracy": 0.9766,
+    "wrong_solves_per_game": 0.0431,
     "shown_at_correct_solve": {
      "n": 1291,
      "mean": 0.6319,
@@ -29049,6 +29078,7 @@
     "seat_games": 720,
     "rounds_won_per_game": 1.3056,
     "solve_accuracy": 0.9691,
+    "wrong_solves_per_game": 0.0417,
     "shown_at_correct_solve": {
      "n": 940,
      "mean": 0.6005,
