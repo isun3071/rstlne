@@ -92,6 +92,9 @@ class Knobs:
     # Hit first (2026-11-14), off in every version: on a consonant call after a spin, before the answer is known, call the
     # likeliest consonant, more expected copies breaking a tie, in place of the value function's pick.
     hit_first: bool = False
+    # Mindset (2026-11-28), 2 in every version: rounds 1 to money_rounds play for money, later rounds for the chance of
+    # finishing first. 0 plays every round to win; a number at or above the round count plays every round for money.
+    money_rounds: int = 2
     # Version 7's letter fixes (2026-11-14), off in versions 1 to 6. Each changes only which consonant the bot calls
     # after a spin, not whether it spins. wheel_credit: a hit's value counts what the bot adds before it solves (the bot
     # table of stealer_gain_bot), so a miss risks those spins too. copy_shrink: expected copies beyond the first are
@@ -186,9 +189,13 @@ STRATEGIES = {
     "vowel_cover": "buys vowels until every word shows one",
     "never_vowel": "never buys a vowel",
     "hit_first": "calls the likeliest consonant",
+    "all_money": "plays every round for money",
+    "all_wins": "plays every round to win",
+    "wins_from_round_2": "plays round 1 for money, then to win",
 }
 STRATEGY_PARTS = {"solve_on_sight": "endgame", "milk_all": "endgame", "vowels_affordable": "vowel", "vowel_cover": "vowel",
-                  "never_vowel": "vowel", "hit_first": "consonant"}  # the part of play each changes, for the page's menu
+                  "never_vowel": "vowel", "hit_first": "consonant",
+                  "all_money": "mindset", "all_wins": "mindset", "wins_from_round_2": "mindset"}  # the part of play each changes, for the page's menu
 
 
 def strategy_knobs(version: int, name: str) -> Knobs:
@@ -201,5 +208,8 @@ def strategy_knobs(version: int, name: str) -> Knobs:
                "vowels_affordable": {"vowel_first": 0.1, "free_play_vowel": True},
                "vowel_cover": {"vowel_cover": 0.1},
                "never_vowel": {"never_vowel": True},
-               "hit_first": {"hit_first": True}}[name]
+               "hit_first": {"hit_first": True},
+               "all_money": {"money_rounds": 99},  # more rounds than any game has
+               "all_wins": {"money_rounds": 0},
+               "wins_from_round_2": {"money_rounds": 1}}[name]
     return replace(base, **changes)

@@ -14,7 +14,7 @@ from rstlne.engine.state import PublicView, Rules
 from rstlne.engine.wheel import WheelSpec
 from rstlne.players.bot.versions import Knobs
 
-MONEY_ROUNDS = 2  # rounds 1 and 2 always play for money
+MONEY_ROUNDS = 2  # rounds 1 and 2 play for money in every version; the money_rounds knob holds it, a variant changes it
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,7 @@ class Objective:
         self.banks = view.banks
         self.knobs = knobs
         self.minimum = rules.solve_minimum
-        self.win_mode = view.round_number is not None and view.round_number > MONEY_ROUNDS
+        self.win_mode = view.round_number is not None and view.round_number > knobs.money_rounds
         self.round_number = view.round_number
         self.hidden = view.board.count("_")  # letter squares still hidden
         self.gains = self.gains_for(self.hidden) if self.win_mode else None

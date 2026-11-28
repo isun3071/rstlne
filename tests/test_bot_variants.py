@@ -270,3 +270,34 @@ def test_hit_first_names_the_letter_its_weighing_preferred(rules, wheel_spec):
 def test_a_replay_rebuilds_the_strategy_line_from_the_log(rules, wheel_spec):
     _, bot = on_wedge(rules, wheel_spec, TRADE, replace(V6, hit_first=True))
     assert any("Consonant strategy" in line for line in explain(bot.last_call.raw))
+
+
+# The mindset: which rounds play for money and which for the chance of winning (money_rounds, 2026-11-28)
+
+from rstlne.players.bot.objective import Objective
+
+
+@pytest.mark.parametrize("money_rounds, for_wins", [(2, (False, False, True, True)),  # version 6: money, then wins
+                                                    (0, (True, True, True, True)),  # every round to win
+                                                    (1, (False, True, True, True)),  # money in round 1 only
+                                                    (99, (False, False, False, False))])  # every round for money
+def test_money_rounds_sets_the_rounds_the_bot_plays_for_money(rules, wheel_spec, money_rounds, for_wins):
+    knobs = replace(V6, money_rounds=money_rounds)
+    modes = tuple(Objective(view_at(rules, wheel_spec, r)[0], rules, wheel_spec, knobs).win_mode for r in (1, 2, 3, 4))
+    assert modes == for_wins
+
+
+def test_playing_round_1_to_win_counts_what_a_stealer_banks(rules, wheel_spec):
+    view, _ = view_at(rules, wheel_spec, 1, totals=(0, 0, 0))
+    money = Objective(view, rules, wheel_spec, V6)
+    wins = Objective(view, rules, wheel_spec, replace(V6, money_rounds=0))
+    assert money.lose_round(False, {1: 1.0}).dollars == 0  # for money, a steal only costs the bot its own round
+    assert wins.lose_round(False, {1: 1.0}).main < wins.first((0, 0, 0), wins.rounds_left)  # to win, a steal also lifts a rival
+
+
+def test_no_frozen_version_changes_the_mindset_and_the_strategies_set_it():
+    assert all(versions.knobs(n).money_rounds == 2 for n in versions.VERSIONS)
+    assert versions.strategy_knobs(6, "all_money").money_rounds >= 4
+    assert versions.strategy_knobs(6, "all_wins").money_rounds == 0
+    assert versions.strategy_knobs(6, "wins_from_round_2").money_rounds == 1
+    assert selfplay.Entrant.parse("allwins:version=6+money_rounds=0").knobs(V6).money_rounds == 0

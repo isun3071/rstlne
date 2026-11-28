@@ -317,7 +317,8 @@ def macros(n: dict) -> dict[str, str | None]:
     for variant, (v, label) in {"milk_all": ("milk", "Milk"), "vowel_first": ("vowels", "Vowels"),
                                 "solve_on_sight": ("solve", "Solve"), "vowels_affordable": ("afford", "Afford"),
                                 "vowel_cover": ("cover", "Cover"), "never_vowel": ("novowel", "NoVowel"),
-                                "hit_first": ("hitfirst", "HitFirst")}.items():
+                                "hit_first": ("hitfirst", "HitFirst"), "all_money": ("allmoney", "AllMoney"),
+                                "all_wins": ("allwins", "AllWins"), "wins_from_round_2": ("winsfrom2", "WinsFromTwo")}.items():
         for copy, c in (("v6a", "A"), ("v6b", "B")):
             gap = next((p for p in get(n, "variants", variant, "pairwise") or [] if {p["a"], p["b"]} == {v, copy}), None)
             sign = 1 if gap and gap["a"] == v else -1
