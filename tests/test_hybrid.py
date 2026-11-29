@@ -436,6 +436,23 @@ def test_a_full_trust_hybrid_seat_is_named_with_plus_trust_fit(rules, wheel_spec
     assert plain != full and tournament._seated_models([f"hybrid:{MODEL}+trust_fit"], config) == {MODEL}
 
 
+def test_a_hybrid_seat_can_play_one_bot_strategy_on_top_of_its_variants(rules, wheel_spec):
+    from rstlne import cli, settings, tournament
+    assert cli.parse_seat("hybrid:a/one+trust_fit+all_wins") == ("hybrid", "a/one+trust_fit+all_wins")
+    with pytest.raises(ValueError, match="one strategy"):
+        cli.parse_seat("hybrid:a/one+all_wins+all_money")
+    config = {**settings.load_config(), "bot": {"version": 4}, "hybrid": curves(), "providers": {}}
+    seat = cli.build_players([("hybrid", MODEL + "+trust_fit+all_wins")], rules, wheel_spec, config, router([]), None, "g")[0]
+    assert seat.model == MODEL and seat.knobs.trust_fit and seat.knobs.money_rounds == 0
+    assert seat.strategy == "all_wins" and seat.describe()["strategy"] == "all_wins"
+    assert "plays every round to win" in seat.label() and "full trust" in seat.label()
+    plain = cli.build_players([("hybrid", MODEL)], rules, wheel_spec, config, router([]), None, "g")[0]
+    assert plain.knobs.money_rounds == 2 and plain.strategy is None and "strategy" not in plain.describe()
+    full = tournament.folder_name([f"hybrid:{MODEL}+trust_fit", "bot", "bot"], 707, "deck.json", config)
+    wins = tournament.folder_name([f"hybrid:{MODEL}+trust_fit+all_wins", "bot", "bot"], 707, "deck.json", config)
+    assert full != wins and tournament._seated_models([f"hybrid:{MODEL}+trust_fit+all_wins"], config) == {MODEL}
+
+
 def test_a_full_trust_hybrid_plays_a_whole_game_and_its_bonus_solve_still_asks(rules, wheel_spec, tmp_path):
     client = router(fake_model)
     reader = WordListReader(WORDS, KNOBS)

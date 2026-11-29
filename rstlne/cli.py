@@ -27,7 +27,7 @@ from rstlne.players.base import Player
 from rstlne.players.bot import versions
 from rstlne.players.bot.player import BotPlayer, make_reader
 from rstlne.players.decision import DecisionPlayer
-from rstlne.players.hybrid import HybridPlayer, curves_for, hybrid_parts, steal_table
+from rstlne.players.hybrid import HybridPlayer, curves_for, hybrid_knobs, hybrid_parts, hybrid_strategy, steal_table
 from rstlne.players.human_cli import HumanPlayer
 from rstlne.players.llm import LLMPlayer
 from rstlne.runner import GameLog, play_game
@@ -131,7 +131,7 @@ def build_players(
         if kind == "hybrid":
             version = versions.current(config)
             model, variants = hybrid_parts(model)
-            knobs = replace(versions.knobs(version), **{v: True for v in variants}) if variants else None
+            knobs = hybrid_knobs(version, variants)
             trust, steal = curves_for(config, model)
             if trust is None or steal is None:
                 table, kind = f"v{versions.reads_like(version)}", steal_table(version)
@@ -143,7 +143,7 @@ def build_players(
             return HybridPlayer(
                 i, model, client, tuple(trust), tuple(steal), rules, spec, make_reader(versions.knobs(version), version),
                 version=version, knobs=knobs, temperature=temperature, session_id=session,
-                reasoning_effort=effort_for(model), provider=providers.get(model),
+                reasoning_effort=effort_for(model), provider=providers.get(model), strategy=hybrid_strategy(variants),
             )
         if kind == "llm":
             return LLMPlayer(

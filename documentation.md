@@ -450,7 +450,7 @@ Each seat is one of five kinds.
 
 - `llm:<slug>`: the model plays every move, as the LLM player section describes.
 - `bot`: the bot plays every move and solves as the Bot section describes, bonus round included.
-- `bot:<strategy>` (Ian, 2026-11-14): the bot with one of the paper's self-play strategies switched on, on top of `[bot] version`'s knobs, for play in the CLI and on the web page. Plain `bot` plays the version as frozen, and a hybrid always does. The strategies, each a self-play variant (Self-play):
+- `bot:<strategy>` (Ian, 2026-11-14): the bot with one of the paper's self-play strategies switched on, on top of `[bot] version`'s knobs, for play in the CLI and on the web page. Plain `bot` plays the version as frozen, as does plain `hybrid:<slug>`; a hybrid can play one strategy too (Strategy variant, under Hybrid seat). The strategies, each a self-play variant (Self-play):
   - `solve_on_sight`, "closes out when sure": `eager_solve` at the version's `known_answer`, so it takes the round the moment it's sure and never milks.
   - `milk_all`, "milks every answer".
   - `vowels_affordable`, "buys a vowel whenever it can": `vowel_first=0.1` with `free_play_vowel`.
@@ -508,6 +508,12 @@ In this section, "ask" means one request to the model. "Call" still means callin
 - While the trusted answer still fits the board and isn't refuted, the seat keeps it and doesn't ask again. If a call or a wrong solve rules it out, the seat goes back to its reader and asks on its next board. A new round starts with nothing trusted.
 - Steal odds read the reader's own belief, as in the plain hybrid, and count the board as readable while an answer is trusted. The bonus round plays as the plain hybrid's.
 - The header records `"trust_fit": true`, and a trusted move logs its ask status as `trusted`. A tournament folder's name covers the variant, so its games never mix with the plain hybrid's.
+
+### Strategy variant
+
+- `hybrid:<slug>+<strategy>` (Ian, 2026-11-29) is the hybrid with one of the `bot:<strategy>` strategies switched on, on top of `[bot] version`'s knobs, exactly as a bot seat plays it. It combines with full trust, as in `hybrid:<slug>+trust_fit+all_wins`. A seat names one strategy at most.
+- Everything else plays as the hybrid above: the asks, the trust and steal curves, and the bonus round. The strategy changes only the bot's own knobs.
+- The header records `"strategy": "<name>"` as a bot seat's does, and the label adds the strategy's words. A tournament folder's name covers the strategy, so its games never mix with another hybrid's.
 
 ### Logging
 

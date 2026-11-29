@@ -194,8 +194,7 @@ def test_a_bot_seat_may_name_a_strategy(rules, wheel_spec):
     assert cli.parse_seat("bot:solve_on_sight") == ("bot", "solve_on_sight")
     with pytest.raises(ValueError, match="never_vowel"):  # the error lists the strategies
         cli.parse_seat("bot:greedy")
-    with pytest.raises(ValueError, match="hybrid"):  # a hybrid keeps the standard strategy
-        cli.parse_seat("hybrid:a/one+solve_on_sight")
+    assert cli.parse_seat("hybrid:a/one+solve_on_sight") == ("hybrid", "a/one+solve_on_sight")  # a hybrid may play one too
     config = settings.load_config()
     version = versions.current(config)
     plain, sight, milk, afford, cover, never = cli.build_players(

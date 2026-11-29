@@ -180,8 +180,8 @@ def reads_like(version: int) -> int:
 
 
 # Strategies a plain bot seat can play in the CLI and on the web page (`bot:<name>`), each one of the self-play
-# variants the paper tests, on top of the version's own knobs. Off in every version; plain `bot` plays the version
-# as frozen, and a hybrid always does. Names and the words the page shows, in the page's order.
+# variants the paper tests, on top of the version's own knobs. Off in every version; plain `bot` and plain `hybrid:<slug>`
+# play the version as frozen, and `hybrid:<slug>+<strategy>` plays one. Names and the words the page shows, in the page's order.
 STRATEGIES = {
     "solve_on_sight": "closes out when sure",
     "milk_all": "milks every answer",
