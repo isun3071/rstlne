@@ -500,14 +500,65 @@ def blatt(deck: Path = BLATT_DECK, boards: dict | None = None) -> dict | None:
 
 
 def variants(folders: dict = VARIANTS, full: int = VARIANT_GAMES) -> dict:
-    """Each bot self-play variant's games against two copies of the bot, summarized as rstlne.selfplay does.
-    A run with fewer than `full` games is still playing, and is left out."""
+    """Each bot self-play variant's games against two copies of the bot, summarized as rstlne.selfplay does, with
+    its rounds, leads and margins (variant_rounds). A run with fewer than `full` games is still playing, and is left out."""
     from rstlne import selfplay
     out = {}
     for name, folder in folders.items():
         if Path(folder).exists() and (summary := selfplay.games_summary(folder))["games"] >= full:
-            out[name] = summary
+            out[name] = {**summary, **variant_rounds(folder, Path(folder).name.removeprefix("variant-"))}
     return out
+
+
+COPIES = ("v6a", "v6b")  # the two copies of the bot in every variant run
+
+
+def variant_rounds(folder: Path, variant: str) -> dict:
+    """Per round, each seat's rounds won and the median bank of a won round; how often a seat led alone after a round
+    and went on to win; and the median winning margin over the runner-up's main bank. Banks are running totals that
+    grow only for a round's solver. "copies" pools the two copies: the average of their counts, the median over both."""
+    games = [json.loads(line) for path in sorted(Path(folder).glob("games-shard*.jsonl")) for line in open(path)]
+    names = sorted({n for g in games for n in g["seats"]})
+    rounds = max((len(g["round_totals"]) for g in games), default=0)
+    won = {n: defaultdict(list) for n in names}
+    led = {n: defaultdict(lambda: [0, 0]) for n in names}
+    margin = defaultdict(list)
+    for g in games:
+        prev, winner = [0] * len(g["seats"]), g["bonus"]["seat"]
+        for r, banks in enumerate(g["round_totals"], 1):
+            for s, n in enumerate(g["seats"]):
+                if banks[s] > prev[s]:
+                    won[n][r].append(banks[s] - prev[s])
+                if banks[s] == max(banks) and banks.count(banks[s]) == 1:
+                    led[n][r][0] += 1
+                    led[n][r][1] += s == winner
+            prev = banks
+        final = g["round_totals"][-1]
+        margin[g["seats"][winner]].append(final[winner] - sorted(final)[-2])
+
+    def pooled(seats):
+        k = len(seats)
+        return ({str(r): {"won": sum(len(won[n][r]) for n in seats) / k,
+                          "bank": _median_or_none([b for n in seats for b in won[n][r]])} for r in range(1, rounds + 1)},
+                {str(r): {"led": sum(led[n][r][0] for n in seats) / k, "won": sum(led[n][r][1] for n in seats) / k}
+                 for r in range(1, rounds)},
+                _median_or_none([m for n in seats for m in margin[n]]))
+
+    out = {"rounds": {}, "leads": {}, "margin": {}}
+    for n in names:
+        rr, ll, mm = pooled([n])
+        out["rounds"][n] = {r: {"won": int(v["won"]), "bank": v["bank"]} for r, v in rr.items()}
+        out["leads"][n] = {r: {"led": int(v["led"]), "won": int(v["won"])} for r, v in ll.items()}
+        if n == variant:
+            out["margin"][n] = mm
+    copies = [n for n in COPIES if n in names]
+    if copies:
+        out["rounds"]["copies"], out["leads"]["copies"], out["margin"]["copies"] = pooled(copies)
+    return out
+
+
+def _median_or_none(xs):
+    return median(xs) if xs else None
 
 
 # The lineups with one model alone against two bots: the bots' consonant calls there show the letter trade.

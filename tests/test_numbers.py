@@ -240,7 +240,32 @@ def test_variants_summarize_each_self_play_folder_that_exists(tmp_path, monkeypa
     (tmp_path / "milk").mkdir()
     monkeypatch.setattr(selfplay, "games_summary", lambda folder: {"games": 3, "folder": Path(folder).name})
     out = numbers.variants({"milk_all": tmp_path / "milk", "vowel_first": tmp_path / "none"}, full=3)
-    assert out == {"milk_all": {"games": 3, "folder": "milk"}}
+    assert list(out) == ["milk_all"]
+    assert out["milk_all"]["games"] == 3 and out["milk_all"]["folder"] == "milk"
+
+
+def _selfplay_game(folder: Path, seats, round_totals, winner):
+    folder.mkdir(exist_ok=True)
+    with open(folder / "games-shard1of1.jsonl", "a") as f:
+        f.write(json.dumps({"seats": seats, "round_totals": round_totals, "bonus": {"seat": winner}}) + "\n")
+
+
+def test_variant_rounds_count_rounds_won_their_banks_leads_and_winning_margins(tmp_path):
+    run = tmp_path / "run"
+    # a bank grows only for the round's solver; banks are running totals after each round
+    _selfplay_game(run, ["x", "v6a", "v6b"], [[1000, 0, 0], [1000, 3000, 0], [5000, 3000, 0]], 0)
+    _selfplay_game(run, ["v6b", "x", "v6a"], [[0, 2000, 0], [0, 2000, 4000], [0, 2000, 9000]], 2)
+    out = numbers.variant_rounds(run, "x")
+    assert out["rounds"]["x"]["1"] == {"won": 2, "bank": 1500}
+    assert out["rounds"]["x"]["3"] == {"won": 1, "bank": 4000}
+    # the two copies pooled: the average of their counts, the median of every round they won
+    assert out["rounds"]["copies"]["2"] == {"won": 1.0, "bank": 3500}
+    assert out["rounds"]["copies"]["1"] == {"won": 0.0, "bank": None}
+    # leading alone after a round, and how many of those games the seat went on to win
+    assert out["leads"]["x"]["2"] == {"led": 0, "won": 0}
+    assert out["leads"]["v6a"]["2"] == {"led": 2, "won": 1}
+    assert out["leads"]["copies"]["2"] == {"led": 1.0, "won": 0.5}
+    assert out["margin"] == {"x": 2000, "copies": 7000}
 
 
 def test_a_self_play_run_still_playing_is_left_out(tmp_path, monkeypatch):

@@ -84,6 +84,26 @@ def grid(pairs: list[dict], models=GRID_MODELS) -> dict[str, str | None]:
     return m
 
 
+ROUND_WORDS = {"1": "One", "2": "Two", "3": "Three", "4": "Four"}
+
+
+def mindset(run: dict, label: str, entrant: str | None = None) -> dict[str, str | None]:
+    """A self-play run's rounds won and median won-round bank per round, the share of games won after leading alone
+    after a round, and the median winning margin: the variant's, and Base for the two copies of the bot pooled."""
+    m: dict[str, str | None] = {}
+    for who, prefix in (((entrant or label).lower(), ""), ("copies", "Base")):
+        seat = next((v for k, v in (run.get("rounds") or {}).items() if k.lower() == who), None) or {}
+        leads = next((v for k, v in (run.get("leads") or {}).items() if k.lower() == who), None) or {}
+        margin = next((v for k, v in (run.get("margin") or {}).items() if k.lower() == who), None)
+        for r, word in ROUND_WORDS.items():
+            m[f"Variant{label}{prefix}Round{word}Won"] = f"{round(seat[r]['won']):,}" if r in seat else None
+            m[f"Variant{label}{prefix}Round{word}Bank"] = money(seat[r]["bank"]) if r in seat else None
+            lead = leads.get(r)
+            m[f"Variant{label}{prefix}Led{word}Won"] = pct(lead["won"] / lead["led"], 0) if lead and lead["led"] else None
+        m[f"Variant{label}{prefix}Margin"] = money(margin)
+    return m
+
+
 def macros(n: dict) -> dict[str, str | None]:
     m: dict[str, str | None] = {}
     lineups = n["lineups"]
@@ -352,6 +372,7 @@ def macros(n: dict) -> dict[str, str | None]:
         m[f"Variant{label}BaseShown"] = pct(both("shown_median"), 0)
         m[f"Variant{label}Bankrupts"] = f"{me['bankrupts_per_game']:.2f}" if me else None
         m[f"Variant{label}BaseBankrupts"] = f"{both('bankrupts_per_game'):.2f}" if copies else None
+        m.update(mindset(get(n, "variants", variant) or {}, label, v))
     for p in n["pairs"]:
         words = p["label"].replace("-", " ").split()
         key = "Pair" + "".join("".join(c for c in w if c.isalpha()).capitalize() for w in words)  # TeX macro names are letters only
