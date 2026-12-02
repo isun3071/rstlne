@@ -197,6 +197,19 @@ def test_setup_names_the_default_solver_so_a_decision_seat_can_pick_another(clie
     assert setup["solver_model"] == settings.load_config()["decision"]["solver_model"]
 
 
+def test_a_decision_seat_may_name_a_decision_model_the_page_doesnt_list(client, monkeypatch):
+    from rstlne import settings
+    slug = "some-lab/new-decider"
+    assert slug not in settings.load_config()["web"]["decision_models"]
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")  # no call is made: the human in seat 1 moves first
+    response = client.post("/api/games", json={"seats": ["human", "bot", f"decision:{slug}"], "seed": 5})
+    assert response.status_code == 200
+    game_id = response.json()["id"]
+    with client.websocket_connect(f"/api/games/{game_id}") as ws:
+        assert slug in json.dumps(ws.receive_json()["seats"][2])
+    client.delete(f"/api/games/{game_id}")
+
+
 def test_a_bad_seat_list_is_refused_with_the_reason(client):
     response = client.post("/api/games", json={"seats": ["human", "bot"]})
     assert response.status_code == 400 and "three seats" in response.json()["detail"]

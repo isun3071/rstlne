@@ -89,6 +89,7 @@ function picker(i, seat, name = "") {
       ${Object.entries(KIND_NAMES).map(([k, name]) => `<option value="${k}">${name}</option>`).join("")}
     </select>
     <select class="model" aria-label="Seat ${i + 1} model"></select>
+    <input class="other" placeholder="any OpenRouter slug, like openai/gpt-6-luna" hidden>
     <select class="solver" aria-label="Seat ${i + 1} solver" hidden></select>
     <select class="trust" aria-label="Seat ${i + 1} trust" hidden>
       <option value="">weighs the model's answer</option>
@@ -100,7 +101,6 @@ function picker(i, seat, name = "") {
         ${Object.entries(menu).map(([k, words]) => `<option value="${k}">${part}: ${words}</option>`).join("")}
       </select>`).join("")}
     </div>
-    <input class="other" placeholder="any OpenRouter slug, like openai/gpt-6-luna" hidden>
     <input class="nick" placeholder="Nickname (optional)" maxlength="20" autocomplete="off" aria-label="Seat ${i + 1} nickname" hidden>`;
   const kindSel = box.querySelector(".kind"), modelSel = box.querySelector(".model"), other = box.querySelector(".other");
   const solverSel = box.querySelector(".solver"), trustSel = box.querySelector(".trust");
@@ -115,10 +115,14 @@ function picker(i, seat, name = "") {
   const fill = () => {
     const k = kindSel.value;
     const list = k === "llm" ? setupInfo.models : k === "hybrid" ? setupInfo.hybrid_models : k === "decision" ? setupInfo.decision_models : [];
-    modelSel.hidden = list.length === 0 && k !== "llm";
-    modelSel.innerHTML = list.map((m) => `<option value="${m}">${m}</option>`).join("") + (k === "llm" ? `<option value="__other">another model…</option>` : "");
+    // a model or decision seat may name any slug the page doesn't list; the API refuses one it doesn't serve
+    const typed = k === "llm" || k === "decision";
+    modelSel.hidden = list.length === 0 && !typed;
+    modelSel.innerHTML = list.map((m) => `<option value="${m}">${m}</option>`).join("") +
+      (typed ? `<option value="__other">${k === "decision" ? "another decision model…" : "another model…"}</option>` : "");
+    other.placeholder = k === "decision" ? "any Decisions API model, like liquid/d1-ultra" : "any OpenRouter slug, like openai/gpt-6-luna";
     if (list.includes(model)) modelSel.value = model;
-    else if (k === "llm" && model) { modelSel.value = "__other"; other.value = model; }
+    else if (typed && model) { modelSel.value = "__other"; other.value = model; }
     other.hidden = modelSel.value !== "__other" || modelSel.hidden;
     nick.hidden = k !== "human";
     // A decision seat's solver writes its answers: config's by default, or any model the page lists
