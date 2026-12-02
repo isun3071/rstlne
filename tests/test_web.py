@@ -155,21 +155,27 @@ def test_setup_lists_the_seat_kinds_and_the_models_from_config(client):
     assert isinstance(setup["models"], list) and setup["bot_version"] >= 1
 
 
-def test_setup_lists_the_bot_strategies_and_a_bot_seat_can_play_one(client):
+def test_setup_lists_the_bot_strategies_by_part_and_a_bot_seat_can_play_one_from_each(client):
     from rstlne.players.bot import versions
     setup = client.get("/api/setup").json()
-    assert list(setup["bot_strategies"]) == list(versions.STRATEGIES)  # in the page's order
-    menu = setup["bot_strategies"]  # each named for what it changes, then its words
-    assert menu["solve_on_sight"] == "endgame: closes out when sure" and menu["milk_all"] == "endgame: milks every answer"
-    assert menu["never_vowel"] == "vowel: never buys a vowel" and menu["hit_first"] == "consonant: calls the likeliest consonant"
-    assert all(menu[k].endswith(": " + words) for k, words in versions.STRATEGIES.items())
-    game_id = client.post("/api/games", json={"seats": ["human", "bot:solve_on_sight", "bot"], "seed": 5}).json()["id"]
+    menus = setup["bot_strategies"]  # a menu per part of play, in the page's order, each strategy with its words
+    assert list(menus) == ["endgame", "vowel", "consonant", "mindset"]
+    assert menus["endgame"] == {"solve_on_sight": "closes out when sure", "milk_all": "milks every answer"}
+    assert {k: w for menu in menus.values() for k, w in menu.items()} == versions.STRATEGIES
+    assert [k for menu in menus.values() for k in menu] == list(versions.STRATEGIES)
+    seats = ["human", "bot:solve_on_sight", "bot:hit_first+all_wins"]
+    game_id = client.post("/api/games", json={"seats": seats, "seed": 5}).json()["id"]
     with client.websocket_connect(f"/api/games/{game_id}") as ws:
         first = ws.receive_json()
         assert "(closes out when sure)" in json.dumps(first["seats"][1])
-        assert "(" not in json.dumps(first["seats"][2])  # plain bot: the version as frozen
+        assert "(calls the likeliest consonant, plays every round to win)" in json.dumps(first["seats"][2])
+    client.delete(f"/api/games/{game_id}")
+    game_id = client.post("/api/games", json={"seats": ["human", "bot", "bot"], "seed": 5}).json()["id"]
+    with client.websocket_connect(f"/api/games/{game_id}") as ws:
+        assert "(" not in json.dumps(ws.receive_json()["seats"][2])  # plain bot: the version as frozen
     client.delete(f"/api/games/{game_id}")
     assert client.post("/api/games", json={"seats": ["human", "bot:greedy", "bot"]}).status_code == 400
+    assert client.post("/api/games", json={"seats": ["human", "bot:milk_all+solve_on_sight", "bot"]}).status_code == 400
 
 
 def test_setup_carries_the_rules_page_values_from_the_config_and_the_wheel(client):

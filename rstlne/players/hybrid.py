@@ -51,24 +51,27 @@ VARIANTS = ("trust_fit",)  # hybrid:<slug>+<variant>: a switch in versions.Knobs
 
 
 def hybrid_parts(model: str) -> tuple[str, frozenset[str]]:
-    """A hybrid seat's model slug and its variants, from `<slug>+<variant>+...`. A variant is a switch in VARIANTS or
-    one bot strategy from versions.STRATEGIES (hybrid_strategy picks it out)."""
+    """A hybrid seat's model slug and its variants, from `<slug>+<variant>+...`. A variant is a switch in VARIANTS or a
+    bot strategy from versions.STRATEGIES, one per part of play (hybrid_strategy picks them out)."""
     slug, *variants = model.split("+")
     unknown = [v for v in variants if v not in VARIANTS and v not in versions.STRATEGIES]
     if unknown:
         raise ValueError(f"unknown hybrid variant {unknown[0]!r}; known: {', '.join((*VARIANTS, *versions.STRATEGIES))}")
-    if len([v for v in variants if v in versions.STRATEGIES]) > 1:
-        raise ValueError(f"{model!r} names more than one strategy; a hybrid seat plays one strategy at most")
+    if strategies := [v for v in variants if v in versions.STRATEGIES]:
+        try:
+            versions.strategy_names("+".join(strategies))
+        except ValueError as err:
+            raise ValueError(f"{err}, in {model!r}") from None
     return slug, frozenset(variants)
 
 
 def hybrid_strategy(variants: frozenset[str]) -> str | None:
-    """The bot strategy among a hybrid seat's variants, if any."""
-    return next((v for v in variants if v in versions.STRATEGIES), None)
+    """The bot strategies among a hybrid seat's variants, joined with + in versions.STRATEGIES' order, if any."""
+    return "+".join(v for v in versions.STRATEGIES if v in variants) or None
 
 
 def hybrid_knobs(version: int, variants: frozenset[str]) -> versions.Knobs | None:
-    """The version's knobs with the seat's strategy and switches on; None plays the version as frozen."""
+    """The version's knobs with the seat's strategies and switches on; None plays the version as frozen."""
     if not variants:
         return None
     strategy = hybrid_strategy(variants)
@@ -233,7 +236,7 @@ class HybridPlayer(BotPlayer):
         session_id: str | None = None,
         reasoning_effort: str | None = None,
         provider: str | None = None,
-        strategy: str | None = None,  # a bot strategy from versions.STRATEGIES, for the label and the log
+        strategy: str | None = None,  # bot strategies from versions.STRATEGIES joined with +, for the label and the log
     ):
         super().__init__(seat, rules, spec, reader, version, knobs, strategy=strategy)
         self.model = model
@@ -259,7 +262,7 @@ class HybridPlayer(BotPlayer):
         return {**info, "trust_fit": True} if self.knobs.trust_fit else info
 
     def label(self) -> str:
-        strategy = f" ({versions.STRATEGIES[self.strategy]})" if self.strategy else ""
+        strategy = f" ({versions.strategy_words(self.strategy)})" if self.strategy else ""
         return f"bot v{self.version}{strategy} + {self.model}" + (" (full trust)" if self.knobs.trust_fit else "")
 
     def observe(self, view: PublicView, result: Result) -> None:

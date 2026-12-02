@@ -79,7 +79,9 @@ function drawPickers(chosen, names = []) {
 function picker(i, seat, name = "") {
   const [kind, ...rest] = seat.split(":");
   const [named, solver = ""] = rest.join(":").split("@");  // a decision seat may name its solver: decision:<model>@<solver>
-  const [model, variant = ""] = named.split("+");  // a hybrid seat may name a variant: hybrid:<model>+trust_fit
+  // a hybrid seat may name variants (hybrid:<model>+trust_fit+all_wins); a bot's strategies are no model
+  const [model = "", ...variants] = kind === "bot" ? [] : named.split("+");
+  const picked = new Set(kind === "bot" ? named.split("+") : kind === "hybrid" ? variants : []);  // the seat's strategies
   const box = document.createElement("div");
   box.className = "picker";
   box.innerHTML = `<h3>Seat ${i + 1}</h3>
@@ -88,21 +90,25 @@ function picker(i, seat, name = "") {
     </select>
     <select class="model" aria-label="Seat ${i + 1} model"></select>
     <select class="solver" aria-label="Seat ${i + 1} solver" hidden></select>
-    <select class="strategy" aria-label="Seat ${i + 1} strategy" hidden>
-      <option value="">plays its standard strategy</option>
-      ${Object.entries(setupInfo.bot_strategies || {}).map(([k, words]) => `<option value="${k}">${words}</option>`).join("")}
-    </select>
     <select class="trust" aria-label="Seat ${i + 1} trust" hidden>
       <option value="">weighs the model's answer</option>
       <option value="trust_fit">takes a fitting answer as the answer</option>
     </select>
+    <div class="strategies" hidden>
+      ${Object.entries(setupInfo.bot_strategies || {}).map(([part, menu]) => `<select class="strategy" aria-label="Seat ${i + 1} ${part} strategy">
+        <option value="">${part}: standard</option>
+        ${Object.entries(menu).map(([k, words]) => `<option value="${k}">${part}: ${words}</option>`).join("")}
+      </select>`).join("")}
+    </div>
     <input class="other" placeholder="any OpenRouter slug, like openai/gpt-6-luna" hidden>
     <input class="nick" placeholder="Nickname (optional)" maxlength="20" autocomplete="off" aria-label="Seat ${i + 1} nickname" hidden>`;
   const kindSel = box.querySelector(".kind"), modelSel = box.querySelector(".model"), other = box.querySelector(".other");
   const solverSel = box.querySelector(".solver"), trustSel = box.querySelector(".trust");
-  trustSel.value = variant === "trust_fit" ? "trust_fit" : "";
-  const strategySel = box.querySelector(".strategy");  // a bot seat may play a strategy: bot:<strategy>
-  strategySel.value = kind === "bot" && (setupInfo.bot_strategies || {})[named] ? named : "";
+  trustSel.value = variants.includes("trust_fit") ? "trust_fit" : "";
+  const strategies = box.querySelector(".strategies");  // one strategy per part of play: bot:hit_first+all_wins
+  strategies.querySelectorAll(".strategy").forEach((sel) => {
+    sel.value = [...sel.options].find((o) => o.value && picked.has(o.value))?.value || "";
+  });
   const nick = box.querySelector(".nick");
   nick.value = name;
   kindSel.value = KIND_NAMES[kind] ? kind : "bot";
@@ -122,7 +128,7 @@ function picker(i, seat, name = "") {
       solvers.map((m) => `<option value="${m}">${m} solves</option>`).join("");
     solverSel.value = solvers.includes(solver) ? solver : "";
     trustSel.hidden = k !== "hybrid";  // the full-trust variant: a fitting answer is the answer until the board rules it out
-    strategySel.hidden = k !== "bot";  // a hybrid always plays the standard strategy
+    strategies.hidden = k !== "bot" && k !== "hybrid";  // a hybrid's bot may play them too
   };
   kindSel.onchange = fill;
   modelSel.onchange = () => { other.hidden = modelSel.value !== "__other"; };
@@ -135,14 +141,12 @@ function chosenSeats() {
     const kind = box.querySelector(".kind").value;
     const modelSel = box.querySelector(".model");
     if (kind === "human") return kind;
-    if (kind === "bot") {
-      const strategy = box.querySelector(".strategy").value;
-      return strategy ? `bot:${strategy}` : "bot";
-    }
+    const strategies = [...box.querySelectorAll(".strategy")].map((sel) => sel.value).filter(Boolean);
+    if (kind === "bot") return strategies.length ? `bot:${strategies.join("+")}` : "bot";
     const model = modelSel.value === "__other" ? box.querySelector(".other").value.trim() : modelSel.value;
     const solver = kind === "decision" ? box.querySelector(".solver").value : "";
-    const variant = kind === "hybrid" ? box.querySelector(".trust").value : "";
-    return model ? `${kind}:${model}${variant ? "+" + variant : ""}${solver ? "@" + solver : ""}` : kind;
+    const variants = kind === "hybrid" ? [box.querySelector(".trust").value, ...strategies].filter(Boolean) : [];
+    return model ? `${kind}:${model}${variants.map((v) => "+" + v).join("")}${solver ? "@" + solver : ""}` : kind;
   });
 }
 

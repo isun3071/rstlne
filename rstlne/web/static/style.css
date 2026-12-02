@@ -88,6 +88,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   width: 100%; padding: 9px 10px; border: 1px solid var(--edge); border-radius: 10px; background: rgba(0, 0, 0, .35);
 }
 .picker option { background: var(--stage-2); }
+.picker .strategies { display: grid; gap: 10px; }  /* a menu per part of play */
 .setup-row { display: flex; gap: 14px; align-items: end; margin-top: 18px; flex-wrap: wrap; }
 .field { display: grid; gap: 4px; color: var(--ink2); font-size: 13px; width: 170px; }
 .setup-error { color: var(--red); min-height: 1.4em; }

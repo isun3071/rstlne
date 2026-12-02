@@ -179,9 +179,13 @@ def reads_like(version: int) -> int:
     return READS_LIKE[version]
 
 
-# Strategies a plain bot seat can play in the CLI and on the web page (`bot:<name>`), each one of the self-play
-# variants the paper tests, on top of the version's own knobs. Off in every version; plain `bot` and plain `hybrid:<slug>`
-# play the version as frozen, and `hybrid:<slug>+<strategy>` plays one. Names and the words the page shows, in the page's order.
+# Strategies a bot seat can play in the CLI and on the web page (`bot:<name>`), each one of the self-play variants the
+# paper tests, on top of the version's own knobs. Off in every version; plain `bot` and plain `hybrid:<slug>` play the
+# version as frozen. A seat may join one strategy per part of play with + (`bot:hit_first+all_wins`), and
+# `hybrid:<slug>+<strategy>+...` plays them the same way. The parts change different knobs, and the bot's turn order
+# settles which acts: once it's sure of the answer the endgame decides, before that the vowel strategy goes first, a spin
+# takes the consonant strategy's letter, and the mindset weighs every choice the rest leave open. Self-play tested each
+# strategy alone; a combination is for play only. Names and the words the page shows, in the page's order.
 STRATEGIES = {
     "solve_on_sight": "closes out when sure",
     "milk_all": "milks every answer",
@@ -195,13 +199,38 @@ STRATEGIES = {
 }
 STRATEGY_PARTS = {"solve_on_sight": "endgame", "milk_all": "endgame", "vowels_affordable": "vowel", "vowel_cover": "vowel",
                   "never_vowel": "vowel", "hit_first": "consonant",
-                  "all_money": "mindset", "all_wins": "mindset", "wins_from_round_2": "mindset"}  # the part of play each changes, for the page's menu
+                  "all_money": "mindset", "all_wins": "mindset", "wins_from_round_2": "mindset"}  # the part of play each changes, a menu each on the page
+
+
+def strategies_by_part() -> dict[str, dict[str, str]]:
+    """Each part of play's strategies with their words, in the page's order."""
+    parts: dict[str, dict[str, str]] = {}
+    for name, words in STRATEGIES.items():
+        parts.setdefault(STRATEGY_PARTS[name], {})[name] = words
+    return parts
+
+
+def strategy_names(text: str) -> tuple[str, ...]:
+    """The strategies in `<name>+<name>+...`, in STRATEGIES' order, at most one per part of play."""
+    names = [n.strip() for n in text.split("+")]
+    unknown = [n for n in names if n not in STRATEGIES]
+    if unknown:
+        raise ValueError(f"unknown bot strategy {unknown[0]!r}; known: {', '.join(STRATEGIES)}")
+    for part in dict.fromkeys(STRATEGY_PARTS[n] for n in names):
+        same = [n for n in STRATEGIES if n in names and STRATEGY_PARTS[n] == part]
+        if len(same) > 1:
+            raise ValueError(f"{' and '.join(same)} both set the {part}; a seat plays one strategy per part of play")
+    return tuple(n for n in STRATEGIES if n in names)
+
+
+def strategy_words(text: str | None) -> str:
+    """The words a seat's label gives its strategies, `<name>+<name>+...` as a log records it; a name this code no
+    longer knows is left out."""
+    return ", ".join(STRATEGIES[n] for n in (text or "").split("+") if n in STRATEGIES)
 
 
 def strategy_knobs(version: int, name: str) -> Knobs:
-    """The version's knobs with one strategy switched on, as its self-play run played it."""
-    if name not in STRATEGIES:
-        raise ValueError(f"unknown bot strategy {name!r}; known: {', '.join(STRATEGIES)}")
+    """The version's knobs with a strategy switched on, as its self-play run played it, or several joined with +."""
     base = knobs(version)
     changes = {"solve_on_sight": {"eager_solve": base.known_answer},  # takes the round the moment it's sure
                "milk_all": {"milk_all": True},
@@ -211,5 +240,5 @@ def strategy_knobs(version: int, name: str) -> Knobs:
                "hit_first": {"hit_first": True},
                "all_money": {"money_rounds": 99},  # more rounds than any game has
                "all_wins": {"money_rounds": 0},
-               "wins_from_round_2": {"money_rounds": 1}}[name]
-    return replace(base, **changes)
+               "wins_from_round_2": {"money_rounds": 1}}
+    return replace(base, **{k: v for n in strategy_names(name) for k, v in changes[n].items()})

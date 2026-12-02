@@ -39,11 +39,12 @@ from rstlne.web.session import Narrator
 def label_of(seat: dict) -> str:
     """A seat's name on the page, from its logged description, as its player's label() gives it in play."""
     kind = seat.get("kind")
+    words = versions.strategy_words(seat.get("strategy"))
+    bot = f"bot v{seat.get('version', '?')}" + (f" ({words})" if words else "")
     if kind == "bot":
-        strategy = versions.STRATEGIES.get(seat.get("strategy"))
-        return f"bot v{seat.get('version', '?')}" + (f" ({strategy})" if strategy else "")
+        return bot
     if kind == "hybrid":
-        return f"bot v{seat.get('version', '?')} + {seat.get('model')}"
+        return f"{bot} + {seat.get('model')}" + (" (full trust)" if seat.get("trust_fit") else "")
     if kind == "decision":
         return f"{seat.get('model')} + {seat.get('solver')}"
     if kind == "llm":

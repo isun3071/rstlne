@@ -300,4 +300,19 @@ def test_no_frozen_version_changes_the_mindset_and_the_strategies_set_it():
     assert versions.strategy_knobs(6, "all_money").money_rounds >= 4
     assert versions.strategy_knobs(6, "all_wins").money_rounds == 0
     assert versions.strategy_knobs(6, "wins_from_round_2").money_rounds == 1
+
+
+def test_strategies_from_different_parts_of_play_combine_each_as_it_plays_alone():
+    from itertools import combinations
+    base = versions.knobs(6)
+    alone = {n: {f.name: getattr(versions.strategy_knobs(6, n), f.name) for f in fields(base)
+                 if getattr(versions.strategy_knobs(6, n), f.name) != getattr(base, f.name)} for n in versions.STRATEGIES}
+    pairs = [(a, b) for a, b in combinations(versions.STRATEGIES, 2) if versions.STRATEGY_PARTS[a] != versions.STRATEGY_PARTS[b]]
+    assert len(pairs) == 29  # endgame 2, vowel 3, consonant 1, mindset 3
+    for a, b in pairs:
+        both = versions.strategy_knobs(6, f"{b}+{a}")
+        assert {**alone[a], **alone[b]} == {f.name: getattr(both, f.name) for f in fields(base)
+                                           if getattr(both, f.name) != getattr(base, f.name)}
+    with pytest.raises(ValueError, match="mindset"):
+        versions.strategy_knobs(6, "all_wins+all_money")
     assert selfplay.Entrant.parse("allwins:version=6+money_rounds=0").knobs(V6).money_rounds == 0

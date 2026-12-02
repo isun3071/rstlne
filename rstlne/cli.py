@@ -35,17 +35,17 @@ from rstlne.show import Show
 
 
 def parse_seat(part: str) -> tuple[str, str | None]:
-    """`human`, `llm:<slug>`, `decision[:<model>[@<solver>]]`, `bot[:<strategy>]`, or `hybrid:<slug>` as a (kind, model)
-    pair. A decision seat's model keeps its `@<solver>`; decision_parts splits it. A bot's strategy rides in the model
-    slot: one of versions.STRATEGIES, or None for the version as frozen."""
+    """`human`, `llm:<slug>`, `decision[:<model>[@<solver>]]`, `bot[:<strategy>[+<strategy>...]]`, or `hybrid:<slug>` as
+    a (kind, model) pair. A decision seat's model keeps its `@<solver>`; decision_parts splits it. A bot's strategies ride
+    in the model slot, one per part of play joined with + in versions.STRATEGIES' order, or None for the version as frozen."""
     part = part.strip()
     if part in ("human", "bot"):
         return part, None
     if part.startswith("bot:"):
-        strategy = part.removeprefix("bot:").strip()
-        if strategy not in versions.STRATEGIES:
-            raise ValueError(f"unknown bot strategy {strategy!r} in {part!r}; known: {', '.join(versions.STRATEGIES)}")
-        return "bot", strategy
+        try:
+            return "bot", "+".join(versions.strategy_names(part.removeprefix("bot:")))
+        except ValueError as err:
+            raise ValueError(f"{err}, in {part!r}") from None
     if part.startswith(("llm:", "hybrid:")):
         kind, _, slug = part.partition(":")
         if not slug.strip():
@@ -125,7 +125,7 @@ def build_players(
             return HumanPlayer(i, seconds=config["cli"]["bonus_solve_seconds"])
         if kind == "bot":
             version = versions.current(config)
-            knobs = versions.strategy_knobs(version, model) if model else None  # model holds the strategy, if any
+            knobs = versions.strategy_knobs(version, model) if model else None  # model holds the strategies, if any
             return BotPlayer(i, rules, spec, make_reader(versions.knobs(version), version), version=version,
                              knobs=knobs, strategy=model)
         if kind == "hybrid":
@@ -179,7 +179,8 @@ def pick_puzzles(puzzles: Sequence[Puzzle], rounds: int, seed: int) -> tuple[lis
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m rstlne.cli", description="Play Wheel of Fortune in the terminal.")
     parser.add_argument("--seats", required=True, help="three seats: human, llm:<slug>, decision, bot[:<strategy>], or hybrid:<slug>, comma separated. "
-                        "Bot strategies: " + ", ".join(versions.STRATEGIES))
+                        "Bot strategies, one per part of play joined with + (bot:hit_first+all_wins): "
+                        + "; ".join(f"{part}: {', '.join(names)}" for part, names in versions.strategies_by_part().items()))
     parser.add_argument("--seed", type=int, help="game seed; replaying a seed with the same moves replays the game")
     parser.add_argument("--puzzles", default=str(settings.ROOT / "puzzles" / "dev.json"))
     parser.add_argument("--pause", type=float, help="seconds to pause after each model move")

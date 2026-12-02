@@ -213,6 +213,27 @@ def test_a_bot_seat_may_name_a_strategy(rules, wheel_spec):
         assert player.knobs.known_answer == versions.knobs(version).known_answer and player.version == version
 
 
+def test_a_bot_seat_may_combine_one_strategy_per_part_of_play(rules, wheel_spec):
+    from rstlne.players.bot import versions
+    # joined with +, kept in the menu's order whatever order they're named in
+    assert cli.parse_seat("bot:all_wins+hit_first+vowels_affordable") == ("bot", "vowels_affordable+hit_first+all_wins")
+    with pytest.raises(ValueError, match="endgame"):  # two from one part of play
+        cli.parse_seat("bot:milk_all+solve_on_sight")
+    with pytest.raises(ValueError, match="vowel"):
+        cli.parse_seat("bot:never_vowel+vowel_cover")
+    with pytest.raises(ValueError, match="greedy"):
+        cli.parse_seat("bot:hit_first+greedy")
+    config = settings.load_config()
+    version = versions.current(config)
+    three, four = cli.build_players([("bot", "vowels_affordable+hit_first+all_wins"),
+                                     ("bot", "milk_all+never_vowel+hit_first+all_money")], rules, wheel_spec, config, None, None, "g")
+    assert (three.knobs.vowel_first, three.knobs.free_play_vowel, three.knobs.hit_first, three.knobs.money_rounds) == (0.1, True, True, 0)
+    assert three.label() == f"bot v{version} (buys a vowel whenever it can, calls the likeliest consonant, plays every round to win)"
+    assert three.describe()["strategy"] == "vowels_affordable+hit_first+all_wins"
+    assert four.knobs.milk_all and four.knobs.never_vowel and four.knobs.hit_first and four.knobs.money_rounds >= 4
+    assert four.knobs.known_answer == versions.knobs(version).known_answer and four.version == version
+
+
 def test_a_bot_strategy_counts_as_a_bot_in_tournaments_and_names_its_own_folder():
     from rstlne import tournament
     config = settings.load_config()
@@ -226,3 +247,10 @@ def test_a_replayed_bot_with_a_strategy_keeps_its_label():
     from rstlne.web.replay import label_of
     assert label_of({"kind": "bot", "version": 6}) == "bot v6"
     assert label_of({"kind": "bot", "version": 6, "strategy": "never_vowel"}) == "bot v6 (never buys a vowel)"
+    assert label_of({"kind": "bot", "version": 6, "strategy": "hit_first+all_wins"}) == \
+        "bot v6 (calls the likeliest consonant, plays every round to win)"
+    assert label_of({"kind": "bot", "version": 6, "strategy": "greedy"}) == "bot v6"  # a name this code no longer knows
+    # a hybrid's label as HybridPlayer.label gives it: its strategies, its model, and full trust
+    assert label_of({"kind": "hybrid", "version": 6, "model": "a/one"}) == "bot v6 + a/one"
+    assert label_of({"kind": "hybrid", "version": 6, "model": "a/one", "strategy": "all_wins", "trust_fit": True}) == \
+        "bot v6 (plays every round to win) + a/one (full trust)"

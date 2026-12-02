@@ -185,7 +185,7 @@ class BotPlayer(Player):
     def __init__(self, seat: int, rules: Rules, spec: WheelSpec, reader: Reader, version: int = 1,
                  knobs: versions.Knobs | None = None, strategy: str | None = None):
         self.seat = seat
-        self.strategy = strategy  # a name from versions.STRATEGIES, for the label and the log; knobs carry it
+        self.strategy = strategy  # names from versions.STRATEGIES joined with +, for the label and the log; knobs carry them
         self.rules = rules
         self.spec = spec
         self.reader = reader
@@ -211,7 +211,7 @@ class BotPlayer(Player):
         return {**info, "experiment": True} if self.experiment else info
 
     def label(self) -> str:
-        return f"bot v{self.version}" + (f" ({versions.STRATEGIES[self.strategy]})" if self.strategy else "")
+        return f"bot v{self.version}" + (f" ({versions.strategy_words(self.strategy)})" if self.strategy else "")
 
     def observe(self, view: PublicView, result: Result) -> None:
         if result.seat == self.seat and result.outcome == "correct" and result.wedge and result.wedge.kind is Kind.MYSTERY:

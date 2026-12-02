@@ -453,6 +453,19 @@ def test_a_hybrid_seat_can_play_one_bot_strategy_on_top_of_its_variants(rules, w
     assert full != wins and tournament._seated_models([f"hybrid:{MODEL}+trust_fit+all_wins"], config) == {MODEL}
 
 
+def test_a_hybrid_seat_can_combine_one_strategy_per_part_of_play(rules, wheel_spec):
+    from rstlne import cli, settings
+    assert cli.parse_seat("hybrid:a/one+all_wins+trust_fit+hit_first") == ("hybrid", "a/one+all_wins+trust_fit+hit_first")
+    with pytest.raises(ValueError, match="endgame"):
+        cli.parse_seat("hybrid:a/one+milk_all+solve_on_sight")
+    config = {**settings.load_config(), "bot": {"version": 4}, "hybrid": curves(), "providers": {}}
+    seat = cli.build_players([("hybrid", MODEL + "+all_wins+trust_fit+hit_first")], rules, wheel_spec, config, router([]),
+                             None, "g")[0]
+    assert seat.knobs.trust_fit and seat.knobs.hit_first and seat.knobs.money_rounds == 0
+    assert seat.strategy == "hit_first+all_wins" and seat.describe()["strategy"] == "hit_first+all_wins"
+    assert seat.label() == f"bot v4 (calls the likeliest consonant, plays every round to win) + {MODEL} (full trust)"
+
+
 def test_a_full_trust_hybrid_plays_a_whole_game_and_its_bonus_solve_still_asks(rules, wheel_spec, tmp_path):
     client = router(fake_model)
     reader = WordListReader(WORDS, KNOBS)
