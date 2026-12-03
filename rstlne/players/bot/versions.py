@@ -185,9 +185,11 @@ def reads_like(version: int) -> int:
 # `hybrid:<slug>+<strategy>+...` plays them the same way. The parts change different knobs, and the bot's turn order
 # settles which acts: once it's sure of the answer the endgame decides, before that the vowel strategy goes first, a spin
 # takes the consonant strategy's letter, and the mindset weighs every choice the rest leave open. Self-play tested each
-# strategy alone; a combination is for play only. Names and the words the page shows, in the page's order.
+# strategy alone, but closes_out_ahead, which is for play only, as is any combination. Names and the words the page
+# shows, in the page's order.
 STRATEGIES = {
     "solve_on_sight": "closes out when sure",
+    "closes_out_ahead": "closes out when ahead",
     "milk_all": "milks every answer",
     "vowels_affordable": "buys a vowel whenever it can",
     "vowel_cover": "buys vowels until every word shows one",
@@ -197,7 +199,7 @@ STRATEGIES = {
     "all_wins": "plays every round to win",
     "wins_from_round_2": "plays round 1 for money, then to win",
 }
-STRATEGY_PARTS = {"solve_on_sight": "endgame", "milk_all": "endgame", "vowels_affordable": "vowel", "vowel_cover": "vowel",
+STRATEGY_PARTS = {"solve_on_sight": "endgame", "closes_out_ahead": "endgame", "milk_all": "endgame", "vowels_affordable": "vowel", "vowel_cover": "vowel",
                   "never_vowel": "vowel", "hit_first": "consonant",
                   "all_money": "mindset", "all_wins": "mindset", "wins_from_round_2": "mindset"}  # the part of play each changes, a menu each on the page
 
@@ -219,7 +221,8 @@ def strategy_names(text: str) -> tuple[str, ...]:
     for part in dict.fromkeys(STRATEGY_PARTS[n] for n in names):
         same = [n for n in STRATEGIES if n in names and STRATEGY_PARTS[n] == part]
         if len(same) > 1:
-            raise ValueError(f"{' and '.join(same)} both set the {part}; a seat plays one strategy per part of play")
+            named = f"{', '.join(same[:-1])} and {same[-1]} {'both' if len(same) == 2 else 'all'}"
+            raise ValueError(f"{named} set the {part}; a seat plays one strategy per part of play")
     return tuple(n for n in STRATEGIES if n in names)
 
 
@@ -233,6 +236,9 @@ def strategy_knobs(version: int, name: str) -> Knobs:
     """The version's knobs with a strategy switched on, as its self-play run played it, or several joined with +."""
     base = knobs(version)
     changes = {"solve_on_sight": {"eager_solve": base.known_answer},  # takes the round the moment it's sure
+               # in rounds played to win, the higher win chance however close; only exact ties go to dollars, so a
+               # known answer with a big lead is solved, not milked (Ian, 2026-12-02; for play, not a self-play variant)
+               "closes_out_ahead": {"tie_margin": 0.0},
                "milk_all": {"milk_all": True},
                "vowels_affordable": {"vowel_first": 0.1, "free_play_vowel": True},
                "vowel_cover": {"vowel_cover": 0.1},

@@ -308,7 +308,7 @@ def test_strategies_from_different_parts_of_play_combine_each_as_it_plays_alone(
     alone = {n: {f.name: getattr(versions.strategy_knobs(6, n), f.name) for f in fields(base)
                  if getattr(versions.strategy_knobs(6, n), f.name) != getattr(base, f.name)} for n in versions.STRATEGIES}
     pairs = [(a, b) for a, b in combinations(versions.STRATEGIES, 2) if versions.STRATEGY_PARTS[a] != versions.STRATEGY_PARTS[b]]
-    assert len(pairs) == 29  # endgame 2, vowel 3, consonant 1, mindset 3
+    assert len(pairs) == 36  # endgame 3, vowel 3, consonant 1, mindset 3
     for a, b in pairs:
         both = versions.strategy_knobs(6, f"{b}+{a}")
         assert {**alone[a], **alone[b]} == {f.name: getattr(both, f.name) for f in fields(base)
@@ -316,3 +316,20 @@ def test_strategies_from_different_parts_of_play_combine_each_as_it_plays_alone(
     with pytest.raises(ValueError, match="mindset"):
         versions.strategy_knobs(6, "all_wins+all_money")
     assert selfplay.Entrant.parse("allwins:version=6+money_rounds=0").knobs(V6).money_rounds == 0
+
+
+def test_closing_out_ahead_solves_a_tied_lead_the_bot_would_milk_and_still_spins_to_catch_up(rules, wheel_spec):
+    ahead = versions.strategy_knobs(6, "closes_out_ahead")
+    assert ahead.tie_margin == 0 and replace(ahead, tie_margin=V6.tie_margin) == V6  # nothing else changes
+    for totals, bank in (((10_000, 0, 0), 1000), ((25_000, 0, 0), 0)):  # far ahead in round 4, sure of the answer
+        view, _ = view_at(rules, wheel_spec, round_number=4, bank=bank, totals=totals)
+        plain = BotPlayer(0, rules, wheel_spec, Fixed(SURE), version=6, knobs=V6)
+        assert plain.decide(view) == Spin() and plain.last_call.raw["flat"]  # within the tie margin: milks for dollars
+        closer = BotPlayer(0, rules, wheel_spec, Fixed(SURE), version=6, knobs=ahead)
+        assert isinstance(closer.decide(view), Solve)
+    view, _ = view_at(rules, wheel_spec, round_number=4, bank=1000, totals=(0, 6000, 0))  # behind: spinning is its chance
+    closer = BotPlayer(0, rules, wheel_spec, Fixed(SURE), version=6, knobs=ahead)
+    assert closer.decide(view) == Spin()
+    assert versions.STRATEGY_PARTS["closes_out_ahead"] == "endgame"
+    with pytest.raises(ValueError, match="endgame"):
+        versions.strategy_knobs(6, "closes_out_ahead+milk_all")

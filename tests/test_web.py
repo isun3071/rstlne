@@ -160,7 +160,8 @@ def test_setup_lists_the_bot_strategies_by_part_and_a_bot_seat_can_play_one_from
     setup = client.get("/api/setup").json()
     menus = setup["bot_strategies"]  # a menu per part of play, in the page's order, each strategy with its words
     assert list(menus) == ["endgame", "vowel", "consonant", "mindset"]
-    assert menus["endgame"] == {"solve_on_sight": "closes out when sure", "milk_all": "milks every answer"}
+    assert menus["endgame"] == {"solve_on_sight": "closes out when sure", "closes_out_ahead": "closes out when ahead",
+                                "milk_all": "milks every answer"}
     assert {k: w for menu in menus.values() for k, w in menu.items()} == versions.STRATEGIES
     assert [k for menu in menus.values() for k in menu] == list(versions.STRATEGIES)
     seats = ["human", "bot:solve_on_sight", "bot:hit_first+all_wins"]
