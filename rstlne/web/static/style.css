@@ -107,6 +107,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .replay-row .seedcol { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .replay-row .res { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .replay-row .res b { color: var(--gold-2); }
+.replay-row .file { grid-column: 1 / -1; margin-top: -6px; color: var(--muted); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .empty { color: var(--muted); padding: 20px 0; }
 
 /* Stage: board and wheel */
@@ -243,6 +244,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .transport input[type=range] { width: 100%; accent-color: var(--gold); }
 .transport .stops { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .transport .toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--ink2); font-size: 13px; margin-left: auto; }
+.transport .toggle + .toggle { margin-left: 0; }
 .transport select { padding: 7px 8px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(0, 0, 0, .35); }
 .icon { width: 42px; padding: 8px 0; font-size: 14px; }
 

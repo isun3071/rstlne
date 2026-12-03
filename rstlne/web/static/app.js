@@ -8,7 +8,7 @@ const VOWELS = new Set("AEIOU");
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const CONSONANTS = [...ALPHABET].filter((c) => !VOWELS.has(c)).join("");
 const KIND_NAMES = { human: "Human", bot: "Bot", llm: "Model", hybrid: "Hybrid (bot + model)", decision: "Decision seat" };
-const SAVED = "rstlne.setup", NAMES_SAVED = "rstlne.names", STOPS_SAVED = "rstlne.stops";
+const SAVED = "rstlne.setup", NAMES_SAVED = "rstlne.names", STOPS_SAVED = "rstlne.stops", ANIMATE_SAVED = "rstlne.animate";
 const SPIN_MS = 1700;
 const LANDED_MS = 1200;  // where a spin landed shows big over the board this long, for every seat
 const CALL_MS = 1100;  // a bot's or model's letter shows big over the board this long before the tiles turn
@@ -402,7 +402,7 @@ function handle(ev) {
       const hold = ev.source ? SOURCE_MS : SOLVED_MS;  // a longer look when the puzzle's origin shows too
       showBanner(ev.bonus && !ev.solved ? `The answer was ${ev.answer}.` : lastMoveText());
       if (ev.bonus) bonusRevealed = true;  // the bonus board's hold stands in for the one before the final scores
-      return replaying ? 0 : hold;  // the page holds the solved board itself: it may run behind the server
+      return replaying || mode === "replay" ? 0 : hold;  // the page holds the solved board itself: it may run behind the server; a replay's play() holds it
     case "round_over":
       addInfo(ev.text);
       showSource(ev.source);
@@ -956,7 +956,8 @@ async function showReplays() {
       <span class="when">${escapeHtml(when)}</span>
       <span class="who">${l.seats.map((s, i) => `<span class="pill s${i}" title="${escapeHtml(s)}">${escapeHtml(short(s))}</span>`).join("")}</span>
       <span class="seedcol">seed ${l.seed}</span>
-      <span class="res">${res}</span></button>`;
+      <span class="res">${res}</span>
+      <span class="file">${escapeHtml(l.name.replace(/\.jsonl$/, ""))}</span></button>`;
   }).join("");
   list.querySelectorAll("[data-name]").forEach((b) => { b.onclick = () => { setHash("r=" + encodeURIComponent(b.dataset.name)); openReplay(b.dataset.name); }; });
 }
@@ -972,57 +973,120 @@ async function openReplay(name) {
     if (ev.type === "move") groups.push([ev]);
     else groups[groups.length - 1].push(ev);
   }
-  rp = { meta: data.meta, groups, pos: 0, playing: false, speed: 1, reveal: false, stops: new Set(store.get(STOPS_SAVED, ["solve", "bust", "round"])) };
+  rp = { meta: data.meta, groups, pos: 0, held: [], playing: false, run: 0, speed: 1, reveal: false,
+         animate: store.get(ANIMATE_SAVED, true), stops: new Set(store.get(STOPS_SAVED, ["solve", "bust", "round"])) };
   $("#controls").hidden = true; $("#transport").hidden = false;
   seek(0);
 }
 
-function seek(k) {
+// A solve's step ends on the solved board. What follows it in the log (the next round's card, the new scores,
+// the final scores) waits for the next step, so a replay stopped or paused on a solve stays on the answer.
+function solvedSplit(group) {
+  const i = group.findIndex((ev) => ev.type === "solved");
+  return i >= 0 && i < group.length - 1 ? [group.slice(0, i + 1), group.slice(i + 1)] : [group, []];
+}
+
+// To move k at once, with no animation. `whole` goes past a solved board to what follows it.
+function seek(k, whole = false) {
   if (!rp) return;
   rp.playing = false;
   k = Math.max(0, Math.min(k, rp.groups.length - 1));
   resetBoard();
   $("#controls").hidden = true; $("#transport").hidden = false;
+  const [now, rest] = whole ? [rp.groups[k], []] : solvedSplit(rp.groups[k]);
   replaying = true;
-  for (let i = 0; i <= k; i++) for (const ev of rp.groups[i]) handle(ev);
+  for (let i = 0; i < k; i++) for (const ev of rp.groups[i]) handle(ev);
+  for (const ev of now) handle(ev);
   replaying = false;
   rp.pos = k;
+  rp.held = rest;
   renderTransport();
 }
 
+// A step back: from what follows a solve to the solved board, otherwise to the move before.
+function stepBack() {
+  if (!rp) return;
+  if (!rp.held.length && solvedSplit(rp.groups[rp.pos])[1].length) seek(rp.pos);
+  else seek(rp.pos - 1);
+}
+
+// The next move, or what a solve held back. Returns "move", "after" (the held part), or null at the end.
 async function stepForward() {
-  if (!rp || rp.pos >= rp.groups.length - 1) return false;
-  if (draining) rush = true;
-  rp.pos += 1;
+  if (!rp) return null;
+  let events, step;
+  if (rp.held.length) {
+    [events, rp.held, step] = [rp.held, [], "after"];
+  } else if (rp.pos < rp.groups.length - 1) {
+    rp.pos += 1;
+    [events, rp.held] = solvedSplit(rp.groups[rp.pos]);
+    step = "move";
+  } else return null;
   updatePosition();
   if ($("#over").hidden === false) show("game");
-  for (const ev of rp.groups[rp.pos]) enqueue(ev);
+  if (rp.animate) {
+    if (draining) rush = true;
+    for (const ev of events) enqueue(ev);
+  } else {
+    if (draining) { rush = true; await settled(); }
+    replaying = true;
+    for (const ev of events) handle(ev);
+    replaying = false;
+  }
   await settled();
   renderTransport();
-  return true;
+  return step;
 }
 
-function stopsAt(group) {
-  const move = group[0];
+// Whether move k is one the stops catch: by its kind, its seat, or the new round after it.
+function caught(k, round = true) {
+  const group = rp.groups[k], move = group[0];
   if (!move || move.type !== "move") return false;
   const cls = moveClass(move);
   if (cls && rp.stops.has(cls)) return true;
-  if (rp.stops.has("round") && group.some((e) => e.type === "round")) return true;
+  if (round && rp.stops.has("round") && group.some((e) => e.type === "round")) return true;
   if (rp.stops.has("bonus") && (move.kind === "bonus_picks" || move.kind === "bonus_solve")) return true;
   return rp.stops.has(`s${move.seat}`);
+}
+
+// Whether playback stops after a step. A new round stops on its own card, once the solved board before it is done.
+function stopsAt(step) {
+  const group = rp.groups[rp.pos];
+  if (step === "after") return rp.stops.has("round") && group.some((e) => e.type === "round");
+  return caught(rp.pos, !rp.held.length);
+}
+
+// To the next or the last point the stops catch, at once. A point is a move, or what a solve held back: a new
+// round's stop lands on its card, after the solved board. Points count 2k for move k and 2k + 1 for its card.
+function jump(dir) {
+  if (!rp) return;
+  const splits = (k) => solvedSplit(rp.groups[k])[1].length > 0;
+  const here = 2 * rp.pos + (splits(rp.pos) && !rp.held.length ? 1 : 0);
+  const points = [];
+  for (let k = 1; k < rp.groups.length; k++) {
+    if (caught(k, false)) points.push(2 * k);
+    if (rp.stops.has("round") && rp.groups[k].some((e) => e.type === "round")) points.push(2 * k + (splits(k) ? 1 : 0));
+  }
+  const to = dir > 0 ? points.find((v) => v > here) : points.filter((v) => v < here).pop();
+  if (to === undefined) return dir > 0 ? seek(rp.groups.length - 1, true) : seek(0);
+  seek(to >> 1, to % 2 === 1);
 }
 
 async function play() {
   if (!rp) return;
   rp.playing = !rp.playing;
+  const run = ++rp.run;  // a newer Play or Pause ends this loop
+  const going = () => rp && rp.playing && rp.run === run;
   renderTransport();
-  while (rp && rp.playing) {
-    const moved = await stepForward();
-    if (!moved || !rp.playing) break;
-    if (stopsAt(rp.groups[rp.pos])) break;
-    await pause(900 / rp.speed);
+  let first = true;
+  while (going()) {
+    const step = await stepForward();
+    if (!step || !going()) break;
+    if (stopsAt(step) && !(first && step === "after")) break;  // Play on a solved board goes on to the next round
+    first = false;
+    const solved = rp.held.length && rp.groups[rp.pos].find((ev) => ev.type === "solved");
+    await pause(solved ? (solved.source ? SOURCE_MS : SOLVED_MS) : 900 / rp.speed);
   }
-  if (rp) { rp.playing = false; renderTransport(); }
+  if (rp && rp.run === run) { rp.playing = false; renderTransport(); }
 }
 
 function updatePosition() {
@@ -1038,23 +1102,29 @@ function renderTransport() {
   box.innerHTML = `
     <div class="bar">
       <button class="icon" data-t="start" title="Start (Home)" aria-label="Back to the start">⏮</button>
+      <button class="icon" data-t="prev" title="Back to the last stop (Shift ←)" aria-label="Back to the last stop">⏪</button>
       <button class="icon" data-t="back" title="Back a move (←)" aria-label="Back a move">◀</button>
       <button class="spin-btn" data-t="play" title="Play or pause (space)">${rp.playing ? "Pause" : "Play"}</button>
       <button class="icon" data-t="fwd" title="Forward a move (→)" aria-label="Forward a move">▶</button>
+      <button class="icon" data-t="next" title="On to the next stop (Shift →)" aria-label="On to the next stop">⏩</button>
       <button class="icon" data-t="end" title="End (End)" aria-label="To the end">⏭</button>
       <select data-t="speed" aria-label="Speed">${[0.5, 1, 2, 4].map((s) => `<option value="${s}" ${s === rp.speed ? "selected" : ""}>${s}×</option>`).join("")}</select>
       <span class="pos">Move ${rp.pos} of ${last}</span>
+      <label class="toggle"><input type="checkbox" data-t="animate" ${rp.animate ? "checked" : ""}> Animations</label>
       <label class="toggle"><input type="checkbox" data-t="reveal" ${rp.reveal ? "checked" : ""}> Show the answer</label>
     </div>
     <input type="range" min="0" max="${last}" value="${rp.pos}" data-t="scrub" aria-label="Move">
     <div class="stops"><span class="label">Stop at:</span>${STOPS.map(([key, name]) =>
       `<button class="chip${rp.stops.has(key) ? " on" : ""}" data-stop="${key}">${name}</button>`).join("")}</div>`;
   box.querySelector('[data-t="start"]').onclick = () => seek(0);
-  box.querySelector('[data-t="back"]').onclick = () => seek(rp.pos - 1);
+  box.querySelector('[data-t="prev"]').onclick = () => jump(-1);
+  box.querySelector('[data-t="back"]').onclick = stepBack;
   box.querySelector('[data-t="fwd"]').onclick = () => { rp.playing = false; stepForward(); };
-  box.querySelector('[data-t="end"]').onclick = () => seek(last);
+  box.querySelector('[data-t="next"]').onclick = () => jump(1);
+  box.querySelector('[data-t="end"]').onclick = () => seek(last, true);
   box.querySelector('[data-t="play"]').onclick = play;
   box.querySelector('[data-t="speed"]').onchange = (e) => { rp.speed = Number(e.target.value); e.target.blur(); };
+  box.querySelector('[data-t="animate"]').onchange = (e) => { rp.animate = e.target.checked; store.set(ANIMATE_SAVED, rp.animate); e.target.blur(); };
   box.querySelector('[data-t="reveal"]').onchange = (e) => { rp.reveal = e.target.checked; drawAnswer(); };
   box.querySelector('[data-t="scrub"]').oninput = (e) => seek(Number(e.target.value));
   box.querySelectorAll("[data-stop]").forEach((b) => {
@@ -1157,7 +1227,7 @@ function rulesHtml(r) {
       <li>Type <kbd>A</kbd> <kbd>E</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>U</kbd> on your turn to buy that vowel.</li>
       <li>To solve, click the answer box, type the phrase, and press <kbd>Enter</kbd>.</li>
       <li>In the bonus round, type your picks, then press <kbd>Enter</kbd> to reveal them.</li>
-      <li>In a replay: <kbd>Space</kbd> plays or pauses, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Home</kbd> <kbd>End</kbd> jump.</li>
+      <li>In a replay: <kbd>Space</kbd> plays or pauses, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> jump between stops, <kbd>Home</kbd> <kbd>End</kbd> jump to the start or the end.</li>
       <li><kbd>?</kbd> opens and closes this page.</li>
     </ul>`;
 }
@@ -1193,7 +1263,8 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest(TYPING)) return;
   if (e.key === "?") { e.preventDefault(); toggleRules(); return; }
   if (mode === "replay" && rp && !$("#game").hidden) {
-    const acts = { ArrowRight: () => { rp.playing = false; stepForward(); }, ArrowLeft: () => seek(rp.pos - 1), " ": play, Home: () => seek(0), End: () => seek(rp.groups.length - 1) };
+    const acts = e.shiftKey ? { ArrowRight: () => jump(1), ArrowLeft: () => jump(-1) }
+      : { ArrowRight: () => { rp.playing = false; stepForward(); }, ArrowLeft: stepBack, " ": play, Home: () => seek(0), End: () => seek(rp.groups.length - 1, true) };
     if (acts[e.key]) {
       e.preventDefault();
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();  // or a focused button clicks too
