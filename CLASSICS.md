@@ -1,6 +1,6 @@
 # Classic games
 
-These are the games from the v6 lineups that make a person watching say "what?!". There are 10,800 games, from 30 lineups. We found them by scanning every log for extremes: right solves with the least of the board showing, the longest turns, the biggest swings, and the most wrong guesses. They are the outliers. [FINDINGS.md](FINDINGS.md) has the typical play.
+These are the games from the v6 lineups that make a person watching say "what?!", and the silliest moves in them. There are 10,800 games, from 30 lineups. We found them by scanning every log for extremes: right solves with the least of the board showing, the longest turns, the biggest swings, and the most wrong guesses. They are the outliers. [FINDINGS.md](FINDINGS.md) has the typical play.
 
 Every lineup played the same 60 sets of puzzles and spins on seed 707, so one set's boards turn up in many lineups. Some games below share a board.
 
@@ -126,6 +126,80 @@ The bot went Bankrupt seven times: three in round 1 (one of $6,500), one in roun
 
 Round 2. The decision seat had $17,250. It flipped the Mystery wedge and got the $10,000 side, for $27,250. A later spin hit Bankrupt and took all of it. Three more Bankrupts followed before the bot in seat 3 solved TERRIBLE TWISTED TANGLED TINSEL. The decision seat finished on $0. Seat 3 won all four rounds and the $45,000 bonus, $65,000.
 
+## Steals
+
+Only the solver keeps a round's money, so a seat holding a bank when someone else solves loses all of it. 81 rounds lost $20,000 or more this way. In 26 of them, one bot took the round from another.
+
+| Lost | Held by | Solved by | Board at the solve | How the turn passed |
+|---|---|---|---|---|
+| $28,650 | bot | Qwen, with $1,650 | `CHESS MATCH IN THE PARK` | best guess FALL, 37% sure; called F ([above](#chess-match-in-the-fall)) |
+| $25,800 | bot | DeepSeek, with $0 | `HONEY-_OY GLA_ED GRILLED CHIC_EN` | best guess HONEY-BOY, 58% sure; spun, Lose a Turn |
+| $25,500 | Haiku | the other Haiku, with $0 | `_ORN COPPER PENNY` | spun and called T |
+
+### HONEY-BOY GLAZED GRILLED CHICKEN
+
+Set 19's round 3, Food & Drink. In the [one-turn classic](#honey-soy-glazed-grilled-chicken-in-one-turn) a bot ran this board for $27,200. It's also the steal magnet: 13 of the 15 biggest steals happened on it. At `HONEY-_OY GLA_ED GRILLED CHIC_EN`, the bot's best guess was usually HONEY-BOY, 54 to 58% sure. That was too unsure to solve, so it spun again, hit Lose a Turn, and a seat with $0 solved.
+
+- `classic-honey-boy-deepseek-steals-25800` · bot, bot, DeepSeek · lineup 3c, set019-perm5. Seat 1 lost a turn holding $25,800. Seat 2, the other bot, then said HONEY-BOY GLAZED GRILLED CHICKEN, 64% sure. DeepSeek solved with $0. Seat 1 still won the game.
+- `classic-honey-boy-said-out-loud` · Haiku hybrid, bot, bot · lineup 3f, set019-perm0. The bot in seat 3 said HONEY-BOY GLAZED GRILLED CHICKEN with $23,800 in the bank, 61% sure, with only the S and the Z hidden. The Haiku hybrid solved with $0. In round 4 the same hybrid answered a blank Character board, `______ ______ __ _______`, with UNITED STATES OF AMERICA, 98.5% sure. It was HAMLET PRINCE OF DENMARK.
+
+### WORN COPPER PENNY
+
+`classic-worn-copper-penny-25500` · Haiku, bot, Haiku · lineup 6b, set044-perm4
+
+Round 4, Thing. Haiku in seat 3 had $25,500 in the bank and `_ORN COPPER PENNY` on the board, every letter but the W. It spun again, putting the $25,500 at risk, and called T. There was no T. The Haiku in seat 1 solved with $0. Seat 3 had gone into the round with $1,000, so the solve would have won it the game with $26,500. Instead both Haikus finished on $1,000, and the bot won with $3,300, then the $50,000 bonus.
+
+## The silliest moves
+
+Our ranking, silliest first.
+
+### 1. "??"
+
+`classic-question-marks-as-an-answer` · bot, Gemini Decision 1 + Luna, Gemini Decision 1 + Luna · lineup 6dg, set037-perm1
+
+Round 3, Thing: `__R_-___ ___R __ S_____RS`, with $11,700 in the bank. The decision model chose to solve, and Luna, writing the answer, sent `??`. On a later turn it sent "work-out your own scissors". The bot solved WORN-OUT PAIR OF SNEAKERS. In another seating, the same pair sent `FIRE-??? ???? ?? STIRRERS` (`classic-fire-question-marks-stirrers`, lineup dg, set037-perm5).
+
+### 2. GRAND A TRAVEL PLANS on a full board
+
+`classic-grand-a-travel-plans` · Haiku, bot, bot · lineup 3d, set028-perm0
+
+Round 2, Same Name. Every letter showed: `GRAND & TRAVEL PLANS`. Haiku had $5,800 in the bank. Its reasoning took the & for a missing letter ("whether Grand A Travel Plans fits with the middle letter"), and it answered GRAND A TRAVEL PLANS. The bot in seat 2 solved with $0.
+
+### 3. GETTING, BETTING, LETTING, SETTING
+
+Set 12's round 4, What Are You Doing?, at `_ETTING THE FAMILY DOG`:
+
+| Said | Who |
+|---|---|
+| GETTING THE FAMILY DOG | Luna Decisions + Luna, d2 set012-perm2 |
+| BETTING THE FAMILY DOG | d1-ultra + Haiku, d1h set012-perm3 |
+| LETTING THE FAMILY DOG | Gemini Decision 1 + Luna, 6dg set012-perm3 |
+| SETTING THE FAMILY DOG | bot, 59% sure, with $5,400, d1t set012-perm2 |
+
+The answer was PETTING. The bot in d1t (`classic-petting-the-family-dog`) had already said LETTING THE FAMILY DOG, 90% sure, at `_ETTI_G THE FA_I_Y _OG`. d1-ultra + Terra solved with $700.
+
+### 4. Answers that don't fit the board
+
+- RICHARD CZACH for `R____ C_AC_` ([the $2,000 champion](#the-2000-champion)). RICHARD is seven letters for five tiles.
+- `classic-parrots-on-the-falconer` · bot, Qwen, bot · lineup 3r, set021-perm2. Qwen had $15,450. At `_EE_I__ T_E _ARROTS O_ T_E _A_CO__` it said PEELING THE CARROTS ON THE MACARONI. At `FEE_IN_ THE PARROTS ON THE _ALCON_` it said FEEDING THE PARROTS ON THE FALCONER. MACARONI and FALCONER are eight letters for seven tiles. The bot solved FEEDING THE PARROTS ON THE BALCONY, and Qwen finished on $0.
+- STEALING HOME RELATE at `STEALING HOME _LATE`, six letters for five tiles (Qwen, 3r set007-perm0). The bot solved with $0, and Qwen won the game anyway.
+- `classic-johan-constructionist-mantist` · Gemini Decision 1 + Haiku, bot, bot · lineup dgh, set000-perm1. Person, `____N __NS_R__T__N __T___ST`, $11,500 in the bank: JOHAN CONSTRUCTIONIST MANTIST. It was OCEAN CONSERVATION ACTIVIST.
+
+Of all the wrong answers, main and bonus, 2,738 didn't fit the board, and 398 had the wrong word lengths. Luna Decisions + Luna gave 701 of the 2,738.
+
+### 5. The bot's confident nonsense
+
+The bot's wrong answers are real words from its list, said with confidence.
+
+- `classic-corn-paper-atlas` · bot, bot, DeepSeek · lineup 3c, set006-perm3. In round 4 the bot in seat 2 said CORN PAPER ATLAS at `_ORN PAPER ATLAS`, 97% sure. DeepSeek solved WORN PAPER ATLAS with $0 and won the game, $10,600 to $9,100. A right solve would have won it for the bot, $10,100 to $9,600. DeepSeek then missed the bonus with WORN-OUT SIGNAL for WORN-OUT HYMNAL.
+- HONEY-BOY GLAZED GRILLED CHICKEN, with $23,800 in the bank ([Steals](#honey-boy-glazed-grilled-chicken)).
+- COPY LIBRARY, 96% sure ([above](#breathe-a-sigh-of-relief-on-a-blank-board)), and CHESS MATCH IN THE FALL ([above](#chess-match-in-the-fall)).
+- `_ORN` is the bot's weak spot. It also said BORN COPPER PENNY (57% sure, 3m set044-perm3) and WORK PAPER ATLAS (64% sure, 6a set006-perm2).
+
+### 6. One letter from $26,500
+
+Haiku spun and called T at `_ORN COPPER PENNY` with $25,500 in the bank ([Steals](#worn-copper-penny)).
+
 ## No mistakes
 
 ### Sol on the Express
@@ -155,13 +229,15 @@ Then it solved the $40,000 bonus, STAY IN TOUCH.
 
 ### The longest turn: 27 moves
 
-Lineup 2, set041-perm1, not on the server. Round 3. The bot in seat 3 took 11 spins, 12 consonants (one from the Wild Card) and 2 vowels, then solved PICKING STRAWBERRIES AT A FARM with $11,100. That's eleven spins in a row with no Bankrupt or Lose a Turn.
+`classic-strawberries-27-move-turn` · Sol, bot, bot · lineup 2, set041-perm1
+
+Round 3. The bot in seat 3 took 11 spins, 12 consonants (one from the Wild Card) and 2 vowels, then solved PICKING STRAWBERRIES AT A FARM with $11,100. That's eleven spins in a row with no Bankrupt or Lose a Turn.
 
 ### The models' longest turns
 
 - **Haiku**, 25 moves: COMMUNITY GARDEN PLANT SWAP, $6,550 (6b, set046-perm2). The bot played the same board in 26.
 - **Muse Ember**, 24 moves with 14 letters right: FRENCH & RUSSIAN REVOLUTION, $7,450, the game's first turn (`classic-ember-14-letters-one-turn`, 3m, set054-perm0). It solved only once every letter showed, and it lost the game to the bot by $1,200.
-- **Qwen 3.8 Flash**, 23 moves with 13 letters right: WILD MUSHROOM RISOTTO WITH THYME, $21,950, also with the whole board up (3r, set024-perm2). It won the game with $23,050, then said CHECK AXLE for CHESS PUZZLE.
+- **Qwen 3.8 Flash**, 23 moves with 13 letters right: WILD MUSHROOM RISOTTO WITH THYME, $21,950, also with the whole board up (`classic-qwen-risotto-21950-one-turn`, 3r, set024-perm2). It won the game with $23,050, then said CHECK AXLE for CHESS PUZZLE.
 
 ### The biggest game
 
