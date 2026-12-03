@@ -141,7 +141,7 @@ Only the solver keeps a round's money, so a seat holding a bank when someone els
 Set 19's round 3, Food & Drink. In the [one-turn classic](#honey-soy-glazed-grilled-chicken-in-one-turn) a bot ran this board for $27,200. It's also the steal magnet: 13 of the 15 biggest steals happened on it. At `HONEY-_OY GLA_ED GRILLED CHIC_EN`, the bot's best guess was usually HONEY-BOY, 54 to 58% sure. That was too unsure to solve, so it spun again, hit Lose a Turn, and a seat with $0 solved.
 
 - `classic-honey-boy-deepseek-steals-25800` · bot, bot, DeepSeek · lineup 3c, set019-perm5. Seat 1 lost a turn holding $25,800. Seat 2, the other bot, then said HONEY-BOY GLAZED GRILLED CHICKEN, 64% sure. DeepSeek solved with $0. Seat 1 still won the game.
-- `classic-honey-boy-said-out-loud` · Haiku hybrid, bot, bot · lineup 3f, set019-perm0. The bot in seat 3 said HONEY-BOY GLAZED GRILLED CHICKEN with $23,800 in the bank, 61% sure, with only the S and the Z hidden. The Haiku hybrid solved with $0. In round 4 the same hybrid answered a blank Character board, `______ ______ __ _______`, with UNITED STATES OF AMERICA, 98.5% sure. It was HAMLET PRINCE OF DENMARK.
+- `classic-honey-boy-said-out-loud` · Haiku hybrid, bot, bot · lineup 3f, set019-perm0. The bot in seat 3 said HONEY-BOY GLAZED GRILLED CHICKEN with $23,800 in the bank, 61% sure, with only the S and the Z hidden. The Haiku hybrid solved with $0. In round 4 the hybrid's bot, reading on its own, answered a blank Character board, `______ ______ __ _______`, with UNITED STATES OF AMERICA, 98.5% sure. Haiku had told it the board couldn't be solved. It was HAMLET PRINCE OF DENMARK.
 
 ### WORN COPPER PENNY
 
@@ -194,6 +194,7 @@ The bot's wrong answers are real words from its list, said with confidence.
 - `classic-corn-paper-atlas` · bot, bot, DeepSeek · lineup 3c, set006-perm3. In round 4 the bot in seat 2 said CORN PAPER ATLAS at `_ORN PAPER ATLAS`, 97% sure. DeepSeek solved WORN PAPER ATLAS with $0 and won the game, $10,600 to $9,100. A right solve would have won it for the bot, $10,100 to $9,600. DeepSeek then missed the bonus with WORN-OUT SIGNAL for WORN-OUT HYMNAL.
 - HONEY-BOY GLAZED GRILLED CHICKEN, with $23,800 in the bank ([Steals](#honey-boy-glazed-grilled-chicken)).
 - COPY LIBRARY, 96% sure ([above](#breathe-a-sigh-of-relief-on-a-blank-board)), and CHESS MATCH IN THE FALL ([above](#chess-match-in-the-fall)).
+- On blank boards the bot's reader chains words and phrases to fit the word lengths. In the Terra and Haiku hybrids it answered UNITED STATES OF AMERICA for HAMLET PRINCE OF DENMARK (6-6-2-7). It also answered OUR LETTER BY LETTER and THE ENOUGH IS ENOUGH for ADD INSULT TO INJURY (3-6-2-6). Each time it was 98 to 100% sure, and each time the model had said the board couldn't be solved (3t set019-perm0 and set041-perm3, 3tf set041-perm5, 3f set019-perm0).
 - `_ORN` is the bot's weak spot. It also said BORN COPPER PENNY (57% sure, 3m set044-perm3) and WORK PAPER ATLAS (64% sure, 6a set006-perm2).
 
 ### 6. One letter from $26,500
