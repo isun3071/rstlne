@@ -278,18 +278,28 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .think-body p.work { color: var(--ink2); font-size: .92em; }  /* --verbose working, set under the line it explains */
 .think .more { margin-top: 4px; padding: 2px 10px; font-size: 12px; border-radius: 999px; }
 
-/* The bot's read: its confidence over the round, its top answers, and what it weighed */
+/* The bot's read: its confidence over the round, the seats shown, and per seat its answers, what it weighed,
+   and the work behind the picked item */
 #mind-panel { grid-column: 1 / -1; }
 .mind { font-size: 13.5px; }
-.mind h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
-.mind .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-.mind .s0.dot, .mind-key i.s0 { background: var(--seat-0); }
-.mind .s1.dot, .mind-key i.s1 { background: var(--seat-1); }
-.mind .s2.dot, .mind-key i.s2 { background: var(--seat-2); }
-.mind-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 10px; color: var(--ink2); }
-.mind-head b { color: var(--ink); }
-.mind-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.mind-grid.single { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+.mind h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
+.mind .dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.mind .s0.dot { background: var(--seat-0); }
+.mind .s1.dot { background: var(--seat-1); }
+.mind .s2.dot { background: var(--seat-2); }
+.mind-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.mind-top.single { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+.mind-seats { display: grid; gap: 8px; align-content: start; }
+.mind-seat { display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; }
+.mind-seat b { display: block; color: var(--ink2); }
+.mind-seat small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.mind-seat.on { background: var(--glass); }
+.mind-seat.on b { color: var(--ink); }
+.mind-seat.on small { color: var(--ink2); }
+button.mind-seat { cursor: pointer; }
+button.mind-seat:not(.on) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+button.mind-seat:hover { border-color: var(--ink2); }
 .mind-chart { margin: 0; position: relative; }
 .mind-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mind-chart .grid { stroke: var(--edge); stroke-width: 1; }
@@ -302,27 +312,53 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .mind-chart .pt.now { stroke: var(--ink); }
 .mind-chart .hit { fill: transparent; }
 .mind-chart .hit:hover { fill: rgba(255, 255, 255, .08); }
-.mind-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--ink2); }
-.mind-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .mind-tip { position: absolute; z-index: 5; width: 220px; padding: 7px 9px; border-radius: 8px; pointer-events: none;
   background: var(--stage-3); border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); font-size: 12.5px; line-height: 1.4; }
 .mind-tip span { color: var(--ink2); }
-.mind-answers ol { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 5px; }
+.mind-card { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--edge); }
+.mind-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 14px; color: var(--ink2); }
+.mind-head b { color: var(--ink); }
+.mind-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; align-items: start; }
+.mind-body.single { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+.mind-answers ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .mind-answers li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 .mind-answers .ans { overflow-wrap: anywhere; font-weight: 700; letter-spacing: .03em; }
 .mind-answers li.best .ans { color: var(--gold-2); }
 .mind-answers li.right .ans::after { content: " ✓ the answer"; color: var(--green); font-weight: 500; letter-spacing: 0; }
 .mind-answers .pct { font-variant-numeric: tabular-nums; color: var(--ink2); }
 .mind-note { margin: 0 0 6px; color: var(--ink2); font-size: 12.5px; }
-.mind-rows { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 14px; }
+.mind-rows { display: flex; flex-wrap: wrap; gap: 14px 30px; }
 .mind .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mind .opt { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); color: var(--ink2); }
+.mind .opt { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; cursor: pointer; }
 .mind .opt b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.mind .opt:hover { border-color: var(--ink2); }
 .mind .opt.on { border-color: var(--gold); background: rgba(255, 201, 74, .12); color: var(--gold-2); }
-.mind .opt[title] { cursor: help; }
-.mind-foot { margin: 10px 0 0; color: var(--ink2); }
-.mind-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
-@media (max-width: 720px) { .mind-grid { grid-template-columns: minmax(0, 1fr); } }
+.mind .opt.sel { box-shadow: 0 0 0 2px var(--ink); }
+.mind-foot { margin: 16px 0 0; color: var(--ink2); }
+
+/* The work: the picked item's formula, then each term on its own row */
+.work { margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: var(--glass); border: 1px solid var(--edge);
+  line-height: 1.6; font-variant-numeric: tabular-nums; }
+.work .eq { margin: 0 0 14px; font-size: 14.5px; }
+.work .eq > b:first-child { margin-right: 6px; color: var(--gold-2); }
+.work dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 20px; margin: 0; }
+.work dt { padding-top: 3px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.work dd { margin: 0; }
+.work dd > div + div { margin-top: 3px; }
+.work .sub { color: var(--ink2); font-size: 12.5px; }
+.work .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 18px; }
+.work .cells > span { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+.work .cells i { font-style: normal; color: var(--muted); }
+.work .cells small { grid-column: 1 / -1; color: var(--ink2); font-size: 12px; }
+.work table.odds { border-collapse: collapse; margin: 4px 0; }
+.work table.odds td { padding: 2px 16px 2px 0; }
+.work table.odds td:first-child { font-weight: 700; letter-spacing: .03em; overflow-wrap: anywhere; }
+.work table.odds td:not(:first-child) { color: var(--ink2); white-space: nowrap; }
+@media (max-width: 720px) {
+  .mind-top, .mind-body { grid-template-columns: minmax(0, 1fr); }
+  .work dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .work dd { margin-bottom: 10px; }
+}
 
 /* Result */
 .over { display: grid; gap: 16px; margin-top: 10px; }

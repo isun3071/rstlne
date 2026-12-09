@@ -46,10 +46,14 @@ class Steal:
         w0, w1, w2 = self.knobs.steal_prior
         return 1 / (1 + math.exp(-(w0 + w1 * share + w2 * confidence)))
 
+    def llm_curve(self, share: float, confidence: float) -> float:
+        """From version 6: the chance an LLM seat solves during its turn at this board. A hybrid uses its model's curve."""
+        return logistic(self.knobs.steal_turn, share, confidence)
+
     def turn_prior(self, seat: int, share: float, confidence: float) -> float:
         """From version 6: the chance `seat` solves correctly during its whole turn at this board, before what it has
         done this game: the LLM curve and the bot curve per turn, mixed by how LLM-like the seat plays."""
-        q_llm = logistic(self.knobs.steal_turn, share, confidence)
+        q_llm = self.llm_curve(share, confidence)
         w = self.llm_share(seat)
         if not self.knobs.steal_turn_bot or w is None:
             return q_llm
@@ -68,6 +72,20 @@ class Steal:
         scale = (self.solves[seat] + k) / (self.expected[seat] + k)
         odds = p / (1 - p) * scale
         return odds / (1 + odds)
+
+    def parts(self, seat: int, share: float, confidence: float) -> dict:
+        """q's terms at this board, for the bot's shown work: the chance before this game's play (from version 6, the
+        LLM and bot curves mixed by how LLM-like the seat plays), the seat's solves against those expected, and q."""
+        turn = bool(self.knobs.steal_turn)
+        out = {"seat": seat, "share": share, "confidence": confidence,
+               "prior": self.turn_prior(seat, share, confidence) if turn else self.prior(share, confidence),
+               "solves": self.solves[seat], "expected": self.expected[seat], "k": self.knobs.steal_pseudo,
+               "q": self.q(seat, share, confidence)}
+        w = self.llm_share(seat)
+        if turn and self.knobs.steal_turn_bot and w is not None:
+            out.update(llm_like=w, as_model=self.llm_curve(share, confidence),
+                       as_bot=logistic(self.knobs.steal_turn_bot, share, confidence))
+        return out
 
     def note(self, seat: int, share: float, confidence: float, solved: bool) -> None:
         """A decision where `seat` could have solved: it either solved correctly or didn't. From version 6, decisions

@@ -22,7 +22,6 @@ from rstlne.players.bot.belief import Belief, LetterStats
 from rstlne.players.bot.player import BotPlayer, share_revealed
 from rstlne.players.bot.reader import Reader, board_text
 from rstlne.players.bot.steal import Steal
-from rstlne.players.bot.steal import logistic as steal_logistic
 
 SYSTEM = (
     "You read Wheel of Fortune puzzle boards. Each request shows a board with _ for every hidden letter. "
@@ -124,12 +123,8 @@ class HybridSteal(Steal):
     def prior(self, share: float, confidence: float) -> float:
         return super().prior(share, confidence) if self.knobs.steal_turn else self._model(share, confidence)
 
-    def turn_prior(self, seat: int, share: float, confidence: float) -> float:
-        q_model = self._model(share, confidence)
-        w = self.llm_share(seat)
-        if not self.knobs.steal_turn_bot or w is None:
-            return q_model
-        return w * q_model + (1 - w) * steal_logistic(self.knobs.steal_turn_bot, share, confidence)
+    def llm_curve(self, share: float, confidence: float) -> float:
+        return self._model(share, confidence)  # the model's own curve stands in for the LLM curve per turn
 
 
 def read_reply(message) -> tuple[bool, str | None]:

@@ -139,6 +139,7 @@ def test_the_bots_read_comes_from_its_record_with_the_confidence_it_acts_on():
     assert mind["answers"] == record["answers"] and mind["oov"] == 0.02 and mind["distinct"] == 4
     assert mind["values"] == record["values"] and mind["chose"] == "spin" and mind["win"] is False
     assert mind["p_steal"] == 0.3 and mind["letters"] == record["letter_pick"]
+    assert mind["work"] is None and mind_of({"kind": "bot", "version": 6}, {**record, "work": {"win": False}})["work"] == {"win": False}
 
 
 def test_only_a_bot_or_a_hybrid_has_a_read_and_a_skipped_turn_has_none():
@@ -174,6 +175,9 @@ def test_each_bot_move_streams_its_read_and_a_replay_gives_back_the_same_reads(r
             assert e["seat"] == move["seat"] and e["move"] == move["index"]
             assert 0 <= e["shown"] <= 1 and 0 <= e["confidence"] <= 1 and len(e["answers"]) <= 5
     assert {e["round"] for e in minds} == {1, 2, 3, 4, None}  # four rounds, then the bonus round
+    assert all(p.show_work for p in players)  # a web game's bots show their work, and its log keeps it
+    turns = [e for e in minds if e["values"]]
+    assert turns and all(e["work"]["moves"] and "error" not in e["work"] for e in turns)
     assert [e for e in replay(tmp_path / "game.jsonl")["events"] if e["type"] == "mind"] == json.loads(json.dumps(minds))
 
 

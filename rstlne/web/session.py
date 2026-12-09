@@ -23,7 +23,7 @@ from rstlne.narrate import describe, money, wedge_text
 from rstlne.llm.openrouter import Usage
 from rstlne.players.base import CallRecord, InvalidResponse, Player
 from rstlne.players.bot import calibration, versions
-from rstlne.players.bot.player import share_revealed
+from rstlne.players.bot.player import BotPlayer, share_revealed
 from rstlne.players.decision import DecisionPlayer
 from rstlne.players.hybrid import ask_line
 from rstlne.players.human_cli import parse_command, prompt
@@ -77,6 +77,7 @@ def mind_of(seat: dict, raw: dict | None) -> dict | None:
         "planner": raw.get("planner"), "planner_values": raw.get("planner_values") or {},
         "letters": raw.get("letter_pick"),
         "ask": ask_line(str(seat.get("model")), ask) if seat.get("kind") == "hybrid" and ask else None,
+        "work": raw.get("work"),  # how it got each number (work.py); logs from before 2026-12-09 have none
     }
 
 
@@ -277,6 +278,8 @@ class WebGame:
         self.stalled: int | None = None
         self.thread = threading.Thread(target=self._run, daemon=True)
         for seat, p in enumerate(players):
+            if isinstance(p, BotPlayer):
+                p.show_work = True  # the bot's read shows its work, live and in this game's replays
             if isinstance(p, WebHuman):
                 p.emit = self.emit
             else:

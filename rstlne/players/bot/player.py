@@ -23,7 +23,7 @@ from rstlne.engine.state import (
 from rstlne.engine.wheel import Kind, WheelSpec
 from rstlne.llm.openrouter import Usage
 from rstlne.players.base import CallRecord, Player
-from rstlne.players.bot import bonus, breakdown, calibration, info, lexicon, planner, versions
+from rstlne.players.bot import bonus, breakdown, calibration, info, lexicon, planner, versions, work
 from rstlne.players.bot.belief import Belief
 from rstlne.players.bot.full import FullReader
 from rstlne.players.bot.objective import Objective
@@ -201,6 +201,7 @@ class BotPlayer(Player):
         self._record: dict = {}
         self._context: dict = {}  # the situation and plan behind the latest decision, for verbose thoughts
         self._weighed: tuple[int | None, dict] | None = None  # the round and record of the last turn choice, for thoughts
+        self.show_work = False  # on, each record adds its work (work.py) for the web page; it never changes a move
 
     def describe(self) -> dict:
         info = {"kind": "bot", "version": self.version, "reader": self.reader.name}
@@ -246,6 +247,8 @@ class BotPlayer(Player):
             if self._goal is not None and self._goal.last_flat:
                 self._record["flat"] = True
             self.last_call = CallRecord(raw=self._record, usage=Usage())
+            if self.show_work:  # after the choice and its flags are recorded: working it out never changes them
+                self._record["work"] = self._work()
             if turn_record(self._record):
                 self._weighed = (view.round_number, self._record, self._context)
             elif self._weighed and self._weighed[0] != view.round_number:
@@ -270,6 +273,12 @@ class BotPlayer(Player):
                 lines[at:at] = breakdown.turn(*turn, self.rules)
             lines += breakdown.letters(self._record, self._context, self.rules, self.spec)
         return lines
+
+    def _work(self) -> dict | None:
+        try:
+            return work.of(self._record, self._context, self.steal, self.rules, self.spec)
+        except Exception as err:  # the page says so; a display never stops a game
+            return {"error": f"{type(err).__name__}: {err}"}
 
     def _decide(self, view: PublicView, belief: Belief) -> Action:
         legal = view.legal_actions
@@ -384,8 +393,9 @@ class BotPlayer(Player):
             share_after = min(1.0, share + stats.p_hit * stats.count / max(letters, 1))
             confidence_after = stats.p_hit * after.hit + (1 - stats.p_hit) * after.miss
         else:
-            share_after, confidence_after = share, seen.confidence
+            top, share_after, confidence_after = None, share, seen.confidence
         odds = self.steal.odds(share, seen.confidence, share_after, confidence_after)
+        self._context["steal"] = (share, seen.confidence, share_after, confidence_after, top)
         self._record["p_steal"] = odds.total
         shares = self.steal.llm_shares()
         if shares is not None:
