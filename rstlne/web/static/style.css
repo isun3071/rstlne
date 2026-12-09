@@ -287,8 +287,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .mind .s0.dot { background: var(--seat-0); }
 .mind .s1.dot { background: var(--seat-1); }
 .mind .s2.dot { background: var(--seat-2); }
-.mind-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.mind-seats { display: grid; gap: 8px; align-content: start; }
+.mind-seat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mind-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 16px; }
+.mind-bar h3 { margin: 0; }
+.mind .tog { padding: 4px 11px; border-radius: 999px; border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.mind .tog:hover { border-color: var(--ink2); }
+.mind .tog::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.mind .tog.on { background: var(--glass-2); border-color: var(--ink2); color: var(--ink); }
+.mind .tog.on::before { background: var(--ink); box-shadow: none; }
+.mind-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px 28px; margin-top: 14px; }
 .mind-seat { display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 9px 12px; border-radius: 10px;
   border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; }
 .mind-seat > span:last-child { min-width: 0; }
@@ -301,6 +308,7 @@ button.mind-seat { cursor: pointer; }
 button.mind-seat:not(.on) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 button.mind-seat:hover { border-color: var(--ink2); }
 .mind-chart { margin: 0; position: relative; }
+.mind-chart h3 span { margin-left: 6px; color: var(--muted); letter-spacing: .02em; text-transform: none; font-weight: 500; }
 .mind-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mind-chart .grid { stroke: var(--edge); stroke-width: 1; }
 .mind-chart .axis { fill: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
@@ -357,7 +365,7 @@ button.mind-seat:hover { border-color: var(--ink2); }
 .work table.odds td:first-child { font-weight: 700; letter-spacing: .03em; overflow-wrap: anywhere; }
 .work table.odds td:not(:first-child) { color: var(--ink2); white-space: nowrap; }
 @media (max-width: 720px) {
-  .mind-top, .mind-body { grid-template-columns: minmax(0, 1fr); }
+  .mind-body, .mind-seat-row { grid-template-columns: minmax(0, 1fr); }
   .work { min-height: 0; }
   .work dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .work dd { margin-bottom: 10px; }

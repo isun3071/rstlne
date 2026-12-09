@@ -607,7 +607,8 @@ function renderMind() {
   const latest = {};  // each seat's latest read this round
   for (const p of minds) if (p.round === round) latest[p.seat] = p;
   const on = bots.filter((s) => mindOn.has(s));
-  $("#mind").innerHTML = `<div class="mind-top">${mindChart(round, on, latest)}${mindSeats(bots, latest)}</div>`
+  const charts = MIND_CHARTS.filter((c) => mindCharts.has(c.key)).map((c) => mindChart(c, round, on, latest)).join("");
+  $("#mind").innerHTML = mindSeats(bots, latest) + mindChartBar() + (charts ? `<div class="mind-charts">${charts}</div>` : "")
     + (on.map((s) => mindCard(latest[s], s)).join("") || `<p class="mind-note">Pick a seat to see its read.</p>`);
   // A card never shrinks during a game, so the panels below stay put as its read changes
   $("#mind").querySelectorAll(".mind-card").forEach((c) => {
@@ -615,8 +616,14 @@ function renderMind() {
     mindTall[s] = Math.max(mindTall[s] || 0, c.offsetHeight);
     c.style.minHeight = `${mindTall[s]}px`;
   });
-  const fig = $("#mind .mind-chart");
-  if (fig) wireChart(fig);
+  $("#mind").querySelectorAll(".mind-chart").forEach(wireChart);
+  $("#mind").querySelectorAll("[data-chart]:not(figure)").forEach((b) => {
+    b.onclick = () => {
+      if (!mindCharts.delete(b.dataset.chart)) mindCharts.add(b.dataset.chart);
+      store.set(CHARTS_SAVED, [...mindCharts]);
+      renderMind();
+    };
+  });
   $("#mind").querySelectorAll("[data-toggle]").forEach((b) => {
     b.onclick = () => { const s = Number(b.dataset.toggle); if (!mindOn.delete(s)) mindOn.add(s); renderMind(); };
   });
@@ -631,50 +638,95 @@ function mindSeats(bots, latest) {
   const many = bots.length > 1;
   const rows = bots.map((s) => {
     const m = latest[s];
-    const now = !m ? "no move yet this round" : m.best ? `${escapeHtml(m.best)} · ${pct(m.confidence)} sure` : "no answer in sight";
+    const now = !m ? "no move yet this round" : m.best ? `${pct(m.confidence)} sure · ${escapeHtml(m.best)}` : "no answer in sight";
     const inner = `<span class="dot s${s}"></span><span><b>${seatTitle(s)}</b><small>${now}</small></span>`;
     return many ? `<button type="button" class="mind-seat${mindOn.has(s) ? " on" : ""}" data-toggle="${s}" aria-pressed="${mindOn.has(s)}">${inner}</button>`
       : `<div class="mind-seat on">${inner}</div>`;
   }).join("");
-  return `<div class="mind-seats"><h3>${many ? "Seats shown" : "Seat"}</h3>${rows}</div>`;
+  return `<div class="mind-seats"><h3>${many ? "Seats shown" : "Seat"}</h3><div class="mind-seat-row">${rows}</div></div>`;
 }
 
-function mindChart(round, on, latest) {
+// The charts: each one a toggle, saved in the browser, plotting every shown seat over this round's moves.
+// Expected worth is the worth of what the bot chose at each move: dollars in rounds 1 and 2, cards included,
+// and from round 3 its chance to win, the numbers it decides by.
+const CHARTS_SAVED = "rstlne.mindcharts";
+const isWin = (p) => !!(p.win || (p.letters && p.letters.win_mode));
+const MIND_CHARTS = [
+  { key: "confidence", title: "Confidence", note: "in its best answer", y: (p) => p.confidence,
+    tip: (p) => (p.best ? `${escapeHtml(p.best)}, ${pct(p.confidence)} sure` : "No answer in sight")
+      + (Math.abs(p.raw - p.confidence) >= 0.005 ? ` (raw ${pct(p.raw)})` : "") },
+  { key: "worth", title: "Expected worth", y: (p) => chosen(p).v, tip: (p) => `${worth(chosen(p).v, isWin(p))}: ${chosen(p).what}` },
+  { key: "steal", title: "Steal odds", note: "an opponent solves first", y: (p) => p.p_steal, tip: (p) => `${pct(p.p_steal)} an opponent solves before its next turn` },
+  { key: "shown", title: "Board showing", y: (p) => p.shown, tip: (p) => `${pct(p.shown)} of the board showing` },
+  { key: "oov", title: "Outside its word lists", note: "share of its answers", y: (p) => p.oov, tip: (p) => `${pct(p.oov)} of its answers outside its word lists` },
+];
+let mindCharts = new Set(store.get(CHARTS_SAVED, ["confidence"]));
+
+function chosen(p) {  // what it chose at this move and its worth: the known answer's plan, a move, or its letter
+  if (p.planner && p.planner_values[p.planner] != null) {
+    return { v: p.planner_values[p.planner], what: `knows the answer, ${(PLAN_NAMES[p.planner] || p.planner).toLowerCase()}` };
+  }
+  const keys = Object.keys(p.values);
+  if (keys.length) {
+    const k = p.chose in p.values ? p.chose : keys.sort((a, b) => p.values[b] - p.values[a])[0];
+    return { v: p.values[k], what: (MOVE_NAMES[k] || k).toLowerCase() };
+  }
+  const r = p.letters && p.letters.ranked && p.letters.ranked[0];
+  return r && r[3] != null ? { v: r[3], what: `${p.letters.verb.toLowerCase()} ${r[0]}` } : { v: null, what: "" };
+}
+
+function niceTop(v) {  // the dollar axis's top: the next 1, 2, 2.5 or 5 times a power of ten
+  if (!(v > 0)) return 1000;
+  const e = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 2.5, 5, 10].map((m) => m * e).find((t) => v <= t);
+}
+const shortMoney = (v) => (v >= 1000 ? `$${+(v / 1000).toFixed(1)}k` : money(Math.round(v)));
+
+function mindChartBar() {
+  return `<div class="mind-bar"><h3>Charts</h3><div class="chips">${MIND_CHARTS.map((c) =>
+    `<button type="button" class="tog${mindCharts.has(c.key) ? " on" : ""}" data-chart="${c.key}" aria-pressed="${mindCharts.has(c.key)}">${c.title}</button>`).join("")}</div></div>`;
+}
+
+function mindChart(def, round, on, latest) {
   const all = minds.filter((p) => p.round === round);
-  const pts = all.filter((p) => on.includes(p.seat));
+  const pts = all.filter((p) => on.includes(p.seat) && def.y(p) != null);
   const xs = all.map((p) => p.move);  // the whole round's moves, so a toggle never rescales the chart
   const x0 = xs.length ? Math.min(...xs) : 0;
   const x1 = x0 + Math.max(10, Math.ceil((Math.max(x0, ...xs) - x0 + 1) / 10) * 10);  // widens ten moves at a time
-  const W = 360, H = 140, L = 32, R = 8, T = 8, B = 6;
+  const dollars = def.key === "worth" && !all.some(isWin);
+  const top = dollars ? niceTop(Math.max(0, ...all.map((p) => def.y(p) || 0))) : 1;  // every seat's, so a toggle never rescales it
+  const label = (v) => (dollars ? shortMoney(v) : pct(v));
+  const W = 360, H = 140, L = 36, R = 8, T = 8, B = 6;
   const X = (x) => L + ((x - x0) / (x1 - x0)) * (W - L - R);
-  const Y = (y) => T + (1 - y) * (H - T - B);
-  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
-    <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>`).join("");
-  const sure = all.find((p) => p.sure_at != null) || minds.find((p) => p.sure_at != null);
+  const Y = (y) => T + (1 - Math.max(0, Math.min(y, top)) / top) * (H - T - B);
+  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g * top)}" y2="${Y(g * top)}"/>
+    <text class="axis" x="${L - 5}" y="${Y(g * top) + 3}" text-anchor="end">${label(g * top)}</text>`).join("");
+  const sure = def.key === "confidence" && (all.find((p) => p.sure_at != null) || minds.find((p) => p.sure_at != null));
   if (sure) svg += `<line class="sure" x1="${L}" x2="${W - R}" y1="${Y(sure.sure_at)}" y2="${Y(sure.sure_at)}"/>
     <text class="axis" x="${L + 4}" y="${Y(sure.sure_at) + 11}">sure, ${pct(sure.sure_at)}</text>`;
   const bySeat = {};
   for (const p of pts) (bySeat[p.seat] ||= []).push(p);
   for (const [s, list] of Object.entries(bySeat)) {
-    if (list.length > 1) svg += `<polyline class="line s${s}" points="${list.map((p) => `${X(p.move)},${Y(p.confidence)}`).join(" ")}"/>`;
+    if (list.length > 1) svg += `<polyline class="line s${s}" points="${list.map((p) => `${X(p.move)},${Y(def.y(p))}`).join(" ")}"/>`;
   }
   const now = new Set(on.map((s) => latest[s]));
-  svg += pts.map((p) => `<circle class="pt s${p.seat}${now.has(p) ? " now" : ""}" cx="${X(p.move)}" cy="${Y(p.confidence)}" r="${now.has(p) ? 5.5 : 4}"/>`).join("");
-  svg += pts.map((p) => `<circle class="hit" data-i="${minds.indexOf(p)}" cx="${X(p.move)}" cy="${Y(p.confidence)}" r="10"/>`).join("");
-  return `<figure class="mind-chart"><h3>Confidence, move by move</h3>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Each bot's confidence in its best answer at each of its moves this round">${svg}</svg>
+  svg += pts.map((p) => `<circle class="pt s${p.seat}${now.has(p) ? " now" : ""}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="${now.has(p) ? 5.5 : 4}"/>`).join("");
+  svg += pts.map((p) => `<circle class="hit" data-i="${minds.indexOf(p)}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="10"/>`).join("");
+  const title = def.key !== "worth" ? def.title : dollars ? "Expected worth" : "Chance to win";
+  const note = def.key !== "worth" ? def.note : dollars ? "dollars this round, cards included" : "";
+  return `<figure class="mind-chart" data-chart="${def.key}"><h3>${title}${note ? ` <span>${note}</span>` : ""}</h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} at each of each shown seat's moves this round">${svg}</svg>
     <div class="mind-tip" hidden></div></figure>`;
 }
 
 function wireChart(fig) {
+  const def = MIND_CHARTS.find((c) => c.key === fig.dataset.chart);
   const tip = fig.querySelector(".mind-tip");
   fig.querySelectorAll(".hit").forEach((c) => {
     const p = minds[Number(c.dataset.i)];
     c.onmouseenter = () => {
       const mv = moveInfo[p.move];
-      tip.innerHTML = `<b>Move ${p.move} · Seat ${p.seat + 1}</b><br>${p.best ? `${escapeHtml(p.best)}, ${pct(p.confidence)} sure` : "No answer in sight"}`
-        + (Math.abs(p.raw - p.confidence) >= 0.005 ? ` (raw ${pct(p.raw)})` : "") + `<br>${pct(p.shown)} of the board showing`
-        + (mv ? `<br><span>${escapeHtml(mv.text)}</span>` : "");
+      tip.innerHTML = `<b>Move ${p.move} · Seat ${p.seat + 1}</b><br>${def.tip(p)}` + (mv ? `<br><span>${escapeHtml(mv.text)}</span>` : "");
       tip.hidden = false;
       const box = fig.getBoundingClientRect(), at = c.getBoundingClientRect();
       const left = at.left - box.left + at.width / 2;
