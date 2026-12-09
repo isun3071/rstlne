@@ -43,7 +43,7 @@ let bonusRevealed = false;   // the bonus wheel turns once, when the bonus round
 let rp = null;           // the replay: meta, groups of events, position, playing, speed, stops
 // The bot's read: each bot or hybrid move's read of the board, and each move by its number, for the chart's hover text
 let minds = [], moveInfo = {}, mindQueued = false;
-let mindOn = null, mindPick = {};  // the bot's read: seats shown and picked items; a seek keeps them
+let mindOn = null, mindPick = {}, mindTall = {};  // the bot's read: seats shown, picked items, each card's tallest; a seek keeps them
 
 const short = (label) => String(label).split(" + ").map((p) => (p.includes("/") ? p.split("/").pop() : p)).join(" + ");
 const money = (n) => "$" + Number(n).toLocaleString("en-US");
@@ -204,7 +204,7 @@ function connect(id, fresh = false) {
   leave();
   mode = "play";
   gameId = id;
-  mindOn = null; mindPick = {};
+  mindOn = null; mindPick = {}; mindTall = {};
   resetBoard();
   $("#controls").hidden = false; $("#transport").hidden = true;
   replaying = !fresh;  // a game just started here plays from its first event; a reconnect catches up at once
@@ -284,7 +284,7 @@ function handle(ev) {
     }
     case "table":
       table = ev;
-      queueMind();  // a new round's panel waits for its first bot move
+      queueMind();
       $("#banner").hidden = true;
       $("#source").hidden = true;
       $("#board").classList.remove("solved");
@@ -598,19 +598,23 @@ function roundAnswer(round) {  // a replay's answer for the round, when its swit
 
 function renderMind() {
   const panel = $("#mind-panel");
-  if (!minds.length || (mode === "play" && humans.length)) { panel.hidden = true; return; }
+  const bots = botSeats();
+  // Up from the game's first table when no human plays, so its space is there before the first bot moves
+  if (!bots.length || (mode === "play" && humans.length) || (!table && !minds.length)) { panel.hidden = true; return; }
   panel.hidden = false;
   const round = table ? table.round : minds[minds.length - 1].round;
-  const bots = botSeats();
   if (!mindOn) mindOn = new Set(bots.slice(0, 1));
   const latest = {};  // each seat's latest read this round
   for (const p of minds) if (p.round === round) latest[p.seat] = p;
   const on = bots.filter((s) => mindOn.has(s));
-  const chart = round ? mindChart(round, on, latest) : "";
-  const cards = on.map((s) => (latest[s] ? mindCard(latest[s])
-    : `<article class="mind-card"><div class="mind-head"><span class="dot s${s}"></span><b>${seatTitle(s)}</b><span>no move yet this round</span></div></article>`)).join("");
-  $("#mind").innerHTML = `<div class="mind-top${chart ? "" : " single"}">${chart}${mindSeats(bots, latest)}</div>`
-    + (cards || `<p class="mind-note">Pick a seat to see its read.</p>`);
+  $("#mind").innerHTML = `<div class="mind-top">${mindChart(round, on, latest)}${mindSeats(bots, latest)}</div>`
+    + (on.map((s) => mindCard(latest[s], s)).join("") || `<p class="mind-note">Pick a seat to see its read.</p>`);
+  // A card never shrinks during a game, so the panels below stay put as its read changes
+  $("#mind").querySelectorAll(".mind-card").forEach((c) => {
+    const s = c.dataset.seat;
+    mindTall[s] = Math.max(mindTall[s] || 0, c.offsetHeight);
+    c.style.minHeight = `${mindTall[s]}px`;
+  });
   const fig = $("#mind .mind-chart");
   if (fig) wireChart(fig);
   $("#mind").querySelectorAll("[data-toggle]").forEach((b) => {
@@ -620,6 +624,7 @@ function renderMind() {
     b.onclick = () => { mindPick[b.dataset.seat] = { move: Number(b.dataset.move), key: b.dataset.pick }; renderMind(); };
   });
 }
+window.addEventListener("resize", () => { mindTall = {}; queueMind(); });  // a new width, new heights
 
 // The seats: with two or more bots, each one a toggle; each line gives its best answer as it last moved
 function mindSeats(bots, latest) {
@@ -636,16 +641,16 @@ function mindSeats(bots, latest) {
 
 function mindChart(round, on, latest) {
   const all = minds.filter((p) => p.round === round);
-  if (!all.length) return "";
   const pts = all.filter((p) => on.includes(p.seat));
   const xs = all.map((p) => p.move);  // the whole round's moves, so a toggle never rescales the chart
-  const x0 = Math.min(...xs), x1 = Math.max(x0 + 6, ...xs);
+  const x0 = xs.length ? Math.min(...xs) : 0;
+  const x1 = x0 + Math.max(10, Math.ceil((Math.max(x0, ...xs) - x0 + 1) / 10) * 10);  // widens ten moves at a time
   const W = 360, H = 140, L = 32, R = 8, T = 8, B = 6;
   const X = (x) => L + ((x - x0) / (x1 - x0)) * (W - L - R);
   const Y = (y) => T + (1 - y) * (H - T - B);
   let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
     <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>`).join("");
-  const sure = all.find((p) => p.sure_at != null);
+  const sure = all.find((p) => p.sure_at != null) || minds.find((p) => p.sure_at != null);
   if (sure) svg += `<line class="sure" x1="${L}" x2="${W - R}" y1="${Y(sure.sure_at)}" y2="${Y(sure.sure_at)}"/>
     <text class="axis" x="${L + 4}" y="${Y(sure.sure_at) + 11}">sure, ${pct(sure.sure_at)}</text>`;
   const bySeat = {};
@@ -681,60 +686,69 @@ function wireChart(fig) {
   });
 }
 
-function mindAnswers(m, answer) {
-  const items = m.answers.map(([a, p], i) => `<li class="${i === 0 ? "best" : ""}${answer && a === answer ? " right" : ""}">
-    <span class="ans">${escapeHtml(a)}</span><span class="pct">${pct(p)}</span></li>`).join("");
-  const others = m.distinct - m.answers.length;
-  const rest = Math.max(0, 1 - m.answers.reduce((s, [, p]) => s + p, 0) - m.oov);
-  const tail = [others > 0 ? `${others} other answer${others > 1 ? "s" : ""} ${pct(rest)}` : "",
-                m.oov >= 0.005 ? `outside its word lists ${pct(m.oov)}` : ""].filter(Boolean).join(" · ");
-  const missing = answer && !m.answers.some(([a]) => a === answer) ? `<p class="mind-note">The answer, ${escapeHtml(answer)}, isn't among them.</p>` : "";
-  return `<div class="mind-answers"><h3>Top answers</h3>${m.answers.length ? `<ol>${items}</ol>` : `<p class="mind-note">No answer in sight yet.</p>`}
-    ${tail ? `<p class="mind-note">${tail[0].toUpperCase() + tail.slice(1)}</p>` : ""}${missing}</div>`;
+function mindAnswers(m, answer) {  // always five rows and a line under them, so the card keeps its shape
+  const list = m ? m.answers : [];
+  const rows = [0, 1, 2, 3, 4].map((i) => {
+    if (!list[i]) return `<li class="empty"><span class="ans">${i ? "" : m ? "No answer in sight yet" : "No move yet this round"}</span></li>`;
+    const [a, p] = list[i];
+    return `<li class="${i === 0 ? "best" : ""}${answer && a === answer ? " right" : ""}"><span class="ans">${escapeHtml(a)}</span><span class="pct">${pct(p)}</span></li>`;
+  }).join("");
+  let tail = "";
+  if (m) {
+    const others = m.distinct - list.length;
+    const rest = Math.max(0, 1 - list.reduce((s, [, p]) => s + p, 0) - m.oov);
+    tail = [others > 0 ? `${others} other answer${others > 1 ? "s" : ""} ${pct(rest)}` : "",
+            m.oov >= 0.005 ? `outside its word lists ${pct(m.oov)}` : ""].filter(Boolean).join(" · ");
+  }
+  const missing = answer && !list.some(([a]) => a === answer) ? `<p class="mind-note">The answer, ${escapeHtml(answer)}, isn't among them.</p>` : "";
+  return `<div class="mind-answers"><h3>Top answers</h3><ol>${rows}</ol>
+    <p class="mind-note">${tail ? tail[0].toUpperCase() + tail.slice(1) : "&nbsp;"}</p>${missing}</div>`;
 }
 
-// One seat's read: its answers, then what it weighed as chips. A chip shows its work below; the work starts on
-// what the bot chose. A pick holds for that move, and the steal odds or win chance hold until another pick.
-function mindCard(m) {
+// One seat's read: its answers, then three rows of chips (the turn's moves, the letters, the odds), each in its place
+// even when it has nothing this move. A chip shows its work below; the work starts on what the bot chose. A pick
+// holds for that move, and the steal odds or win chance hold until another pick.
+function mindCard(m, seat) {
   // A letter call weighs no moves: show the turn choice that led to it, as the Thinking panel does
-  const turn = Object.keys(m.values).length || m.planner ? m
+  const turn = !m ? null : Object.keys(m.values).length || m.planner ? m
     : [...minds].reverse().find((p) => p.seat === m.seat && p.round === m.round && p.move < m.move && (Object.keys(p.values).length || p.planner));
-  const groups = [];
-  let chosen = null;
-  if (turn && Object.keys(turn.values).length) {
-    const chose = turn.chose || Object.entries(turn.values).sort((a, b) => b[1] - a[1])[0][0];
-    chosen = `move:${chose}`;
-    groups.push([turn.win ? "Chance to win" : "Worth", Object.entries(turn.values).map(([k, v]) =>
-      ({ key: `move:${k}`, name: MOVE_NAMES[k] || k, value: worth(v, turn.win), on: k === chose }))]);
-  }
+  let moves = [m && m.win ? "Chance to win" : "Worth", []], chosen = null;
   if (turn && turn.planner) {
     chosen = `plan:${turn.planner}`;
-    groups.push(["Knows the answer", Object.entries(turn.planner_values).map(([k, v]) =>
-      ({ key: `plan:${k}`, name: PLAN_NAMES[k] || k, value: worth(v, turn.win), on: k === turn.planner }))]);
+    moves = ["Knows the answer", Object.entries(turn.planner_values).map(([k, v]) =>
+      ({ key: `plan:${k}`, name: PLAN_NAMES[k] || k, value: worth(v, turn.win), on: k === turn.planner }))];
+  } else if (turn && Object.keys(turn.values).length) {
+    const chose = turn.chose || Object.entries(turn.values).sort((a, b) => b[1] - a[1])[0][0];
+    chosen = `move:${chose}`;
+    moves = [turn.win ? "Chance to win" : "Worth", Object.entries(turn.values).map(([k, v]) =>
+      ({ key: `move:${k}`, name: MOVE_NAMES[k] || k, value: worth(v, turn.win), on: k === chose }))];
   }
-  const ranked = m.letters && m.letters.ranked ? m.letters.ranked : [];
-  if (ranked.length) {
-    const win = !!m.letters.win_mode;
-    groups.push([m.letters.verb, ranked.map(([k, p, n, v], i) => ({ key: `letter:${k}`, name: k, value: pct(p), on: i === 0,
-      title: `${copies(n)} copies expected${v == null ? "" : `, ${win ? "chance to win" : "worth"} ${worth(v, win)}`}` }))]);
-  }
-  const odds = [];
-  if (m.p_steal != null) odds.push({ key: "steal", name: "Opponent solves first", value: pct(m.p_steal) });
-  if (m.work && m.work.goal) odds.push({ key: "goal", name: "Taking the round", value: `${worth(m.work.goal.chance, true)} to win` });
-  if (odds.length) groups.push(["Odds", odds]);
+  const ranked = m && m.letters && m.letters.ranked ? m.letters.ranked : [];
+  const win = !!(m && m.letters && m.letters.win_mode);
+  const letters = [ranked.length ? m.letters.verb : "Letters", ranked.map(([k, p, n, v], i) => ({ key: `letter:${k}`, name: k, value: pct(p), on: i === 0,
+    title: `${copies(n)} copies expected${v == null ? "" : `, ${win ? "chance to win" : "worth"} ${worth(v, win)}`}` }))];
+  const odds = ["Odds", []];
+  if (m && m.p_steal != null) odds[1].push({ key: "steal", name: "Opponent solves first", value: pct(m.p_steal) });
+  if (m && m.work && m.work.goal) odds[1].push({ key: "goal", name: "Taking the round", value: `${worth(m.work.goal.chance, true)} to win` });
+  const rows = [moves, letters, odds];
 
-  const keys = groups.flatMap(([, cs]) => cs.map((c) => c.key));
-  const saved = mindPick[m.seat];
-  const holds = saved && keys.includes(saved.key) && (saved.move === m.move || saved.key === "steal" || saved.key === "goal");
-  const key = holds ? saved.key : turn === m && chosen ? chosen : ranked.length ? `letter:${ranked[0][0]}` : keys[0];
-  const chips = groups.map(([title, cs]) => `<div><h3>${escapeHtml(title)}</h3><div class="chips">${cs.map((c) =>
-    `<button type="button" class="opt${c.on ? " on" : ""}${c.key === key ? " sel" : ""}" data-seat="${m.seat}" data-move="${m.move}" data-pick="${escapeHtml(c.key)}"${c.title ? ` title="${escapeHtml(c.title)}"` : ""}>${escapeHtml(c.name)} <b>${c.value}</b></button>`).join("")}</div></div>`).join("");
-  return `<article class="mind-card">
-    <div class="mind-head"><span class="dot s${m.seat}"></span><b>${seatTitle(m.seat)}</b>
-      <span>move ${m.move}${m.round ? "" : " · bonus round"} · ${pct(m.shown)} of the board showing</span></div>
-    <div class="mind-body${chips ? "" : " single"}">${mindAnswers(m, roundAnswer(m.round))}
-      ${chips ? `<div class="mind-side"><div class="mind-rows">${chips}</div>${key ? showWork(key, m, turn) : ""}</div>` : ""}</div>
-    ${m.ask ? `<p class="mind-foot">${escapeHtml(m.ask)}</p>` : ""}</article>`;
+  const keys = rows.flatMap(([, cs]) => cs.map((c) => c.key));
+  const saved = mindPick[seat];
+  const holds = m && saved && keys.includes(saved.key) && (saved.move === m.move || saved.key === "steal" || saved.key === "goal");
+  const key = !m ? null : holds ? saved.key : turn === m && chosen ? chosen : ranked.length ? `letter:${ranked[0][0]}` : keys[0];
+  const none = ["—", "no letter this move", "—"];
+  const chips = rows.map(([title, cs], r) => `<h3>${escapeHtml(title)}</h3><div class="chips">${cs.length ? cs.map((c) =>
+    `<button type="button" class="opt${c.on ? " on" : ""}${c.key === key ? " sel" : ""}" data-seat="${seat}" data-move="${m.move}" data-pick="${escapeHtml(c.key)}"${c.title ? ` title="${escapeHtml(c.title)}"` : ""}>${escapeHtml(c.name)} <b>${c.value}</b></button>`).join("")
+    : `<span class="none">${none[r]}</span>`}</div>`).join("");
+  const blank = (note) => `<div class="work"><p class="mind-note">${note}</p></div>`;
+  const work = !m ? blank("No move yet this round.") : (key && showWork(key, m, turn))
+    || blank(m.round ? "This move weighed nothing." : "In the bonus round it shows its answers alone.");
+  return `<article class="mind-card" data-seat="${seat}">
+    <div class="mind-head"><span class="dot s${seat}"></span><b>${seatTitle(seat)}</b>
+      <span>${m ? `move ${m.move}${m.round ? "" : " · bonus round"} · ${pct(m.shown)} of the board showing` : "no move yet this round"}</span></div>
+    <div class="mind-body">${mindAnswers(m, m ? roundAnswer(m.round) : null)}
+      <div class="mind-side"><div class="mind-rows">${chips}</div>${work}</div></div>
+    ${m && m.ask ? `<p class="mind-foot">${escapeHtml(m.ask)}</p>` : ""}</article>`;
 }
 
 // The work behind one chip, from the bot's record (rstlne/players/bot/work.py)
@@ -1305,7 +1319,7 @@ async function showReplays() {
 async function openReplay(name) {
   leave();
   mode = "replay";
-  mindOn = null; mindPick = {};
+  mindOn = null; mindPick = {}; mindTall = {};
   const r = await fetch(`/api/logs/${encodeURIComponent(name)}`);
   const data = await r.json();
   if (!r.ok) { await showReplays(); $("#replay-list").insertAdjacentHTML("afterbegin", `<div class="setup-error">${escapeHtml(data.detail || "That log couldn't be replayed.")}</div>`); return; }

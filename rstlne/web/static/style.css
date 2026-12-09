@@ -288,12 +288,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .mind .s1.dot { background: var(--seat-1); }
 .mind .s2.dot { background: var(--seat-2); }
 .mind-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.mind-top.single { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
 .mind-seats { display: grid; gap: 8px; align-content: start; }
 .mind-seat { display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 9px 12px; border-radius: 10px;
   border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; }
+.mind-seat > span:last-child { min-width: 0; }
 .mind-seat b { display: block; color: var(--ink2); }
-.mind-seat small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.mind-seat small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mind-seat.on { background: var(--glass); }
 .mind-seat.on b { color: var(--ink); }
 .mind-seat.on small { color: var(--ink2); }
@@ -319,15 +319,17 @@ button.mind-seat:hover { border-color: var(--ink2); }
 .mind-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 14px; color: var(--ink2); }
 .mind-head b { color: var(--ink); }
 .mind-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; align-items: start; }
-.mind-body.single { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
 .mind-answers ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
-.mind-answers li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.mind-answers li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; min-height: 1.45em; }
+.mind-answers li.empty .ans { font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .mind-answers .ans { overflow-wrap: anywhere; font-weight: 700; letter-spacing: .03em; }
 .mind-answers li.best .ans { color: var(--gold-2); }
 .mind-answers li.right .ans::after { content: " ✓ the answer"; color: var(--green); font-weight: 500; letter-spacing: 0; }
 .mind-answers .pct { font-variant-numeric: tabular-nums; color: var(--ink2); }
 .mind-note { margin: 0 0 6px; color: var(--ink2); font-size: 12.5px; }
-.mind-rows { display: flex; flex-wrap: wrap; gap: 14px 30px; }
+.mind-rows { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+.mind-rows h3 { margin: 0; }
+.mind .none { color: var(--muted); font-size: 12.5px; line-height: 30px; }
 .mind .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .mind .opt { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: none; color: var(--ink2); font: inherit; cursor: pointer; }
 .mind .opt b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -337,7 +339,7 @@ button.mind-seat:hover { border-color: var(--ink2); }
 .mind-foot { margin: 16px 0 0; color: var(--ink2); }
 
 /* The work: the picked item's formula, then each term on its own row */
-.work { margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: var(--glass); border: 1px solid var(--edge);
+.work { margin-top: 18px; min-height: 27rem; padding: 16px 18px; border-radius: 12px; background: var(--glass); border: 1px solid var(--edge);
   line-height: 1.6; font-variant-numeric: tabular-nums; }
 .work .eq { margin: 0 0 14px; font-size: 14.5px; }
 .work .eq > b:first-child { margin-right: 6px; color: var(--gold-2); }
@@ -356,6 +358,7 @@ button.mind-seat:hover { border-color: var(--ink2); }
 .work table.odds td:not(:first-child) { color: var(--ink2); white-space: nowrap; }
 @media (max-width: 720px) {
   .mind-top, .mind-body { grid-template-columns: minmax(0, 1fr); }
+  .work { min-height: 0; }
   .work dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .work dd { margin-bottom: 10px; }
 }
