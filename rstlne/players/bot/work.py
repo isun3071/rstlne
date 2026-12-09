@@ -13,9 +13,10 @@ from dataclasses import replace
 from rstlne.engine.puzzle import CONSONANTS
 from rstlne.engine.state import Phase, Rules
 from rstlne.engine.wheel import Kind, WheelSpec
-from rstlne.players.bot import info
-from rstlne.players.bot.objective import win_chance
+from rstlne.players.bot import info, planner
+from rstlne.players.bot.objective import Objective, Value, win_chance
 from rstlne.players.bot.reader import board_text
+from rstlne.players.bot.value import Situation
 
 WEDGES = 24
 KIND_NAMES = {Kind.BANKRUPT: "Bankrupt", Kind.LOSE_A_TURN: "Lose a Turn", Kind.FREE_PLAY: "Free Play",
@@ -52,6 +53,9 @@ def of(record: dict, context: dict, steal, rules: Rules, spec: WheelSpec) -> dic
         out["letters"] = [letter_work(s, k, pick["verb"], rules, spec) for k, *_ in pick["ranked"]]
     if s.goal.win_mode:
         out["goal"] = goal_work(s)
+    chosen = chosen_work(record, s, steal)
+    if chosen is not None:
+        out["chosen"] = chosen
     return out
 
 
@@ -163,6 +167,52 @@ def plan_work(s, plan) -> dict:
         out["spin"] = {"wedges": wedges, "busts": busts, "steal": s.odds.total, "total": plan.options["spin"].main,
                        "slots": n}
     return out
+
+
+# What it chose, in dollars and as a chance to win
+
+def chosen_work(record: dict, s, steal) -> dict | None:
+    """The move it chose, valued both ways in every round, whichever it plays for: its expected dollars as it plays
+    (every worth carries them), and its chance to win, its own where it plays to win, and where it plays for money
+    the win objective's rating of the same move. None for a move it valued no way (a special wedge's choice)."""
+    own = chosen_value(record, s)
+    if own is None:
+        return None
+    if s.goal.win_mode:
+        return {"dollars": own.dollars, "win": own.main, "rated": "own"}
+    other = chosen_value(record, as_win(s, steal))
+    return {"dollars": own.dollars, "win": other.main if other is not None else None, "rated": "win objective"}
+
+
+def chosen_value(record: dict, s) -> Value | None:
+    """The worth of the move the record chose, from the function that valued it: the known-answer plan, the turn's
+    options, or the chooser for the letter's phase."""
+    legal = s.view.legal_actions
+    if record.get("planner_values"):
+        return planner.plan(s, legal).options.get(record["planner"])
+    values = record.get("values")
+    if values and record.get("chose") in values:
+        return s.turn_options(tuple(values)).get(record["chose"])
+    pick = record.get("letter_pick")
+    if not pick:
+        return None
+    phase, wedge = s.view.phase, s.view.wedge
+    if phase is Phase.CALL_CONSONANT:
+        s.consonant(wedge, fixes=True)
+    elif phase is Phase.WILD_CONSONANT:
+        s.consonant(replace(wedge, wild=False), spend_wild=True, fixes=True)
+    elif phase is Phase.FREE_PLAY:
+        s.free_play()
+    else:
+        return None
+    return s.letter_options.get(pick["ranked"][0][0])
+
+
+def as_win(s, steal):
+    """The same situation with the win objective, as from round 3: every outcome rated by the chance to win."""
+    goal = Objective(s.view, s.rules, s.spec, replace(s.knobs, money_rounds=0), llm_share=steal.llm_shares())
+    return Situation(s.view, s.belief, goal, s.odds, s.rules, s.spec, s.knobs, wheel=s.wheel, calibrate=s.calibrate,
+                     turn_chance=s.turn_chance)
 
 
 # The steal odds, and the chance to win

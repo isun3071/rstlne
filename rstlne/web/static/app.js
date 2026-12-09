@@ -53,6 +53,7 @@ const store = {
   get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } },
   set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } },
 };
+let speed = store.get("rstlne.speed", 1), paused = false, resume = null;  // a live game's speed and pause
 
 function show(view) {
   for (const id of ["setup", "replays", "game", "over"]) $("#" + id).hidden = id !== view;
@@ -190,7 +191,7 @@ function resetBoard() {
   minds = []; moveInfo = {};
   pending.length = 0;
   $("#moves").innerHTML = ""; $("#thinking").innerHTML = ""; $("#mind").innerHTML = ""; $("#mind-panel").hidden = true; $("#banner").hidden = true; $("#answer").hidden = true; $("#call").hidden = true;
-  $("#source").hidden = true;
+  $("#source").hidden = true; $("#pace").hidden = true;
   $("#board").innerHTML = ""; $("#category").textContent = ""; $("#round-line").textContent = "";
   $("#controls").innerHTML = "";
   $("#wheel-rot").innerHTML = ""; $("#wheel-rot").classList.remove("spinning"); wheelAngle = 0;
@@ -219,6 +220,8 @@ function connect(id, fresh = false) {
 }
 
 function leave() {
+  paused = false;
+  if (resume) { resume(); resume = null; }
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   if (rp) rp.playing = false;
 }
@@ -240,6 +243,7 @@ const drained = [];
 
 function enqueue(ev) {
   pending.push(ev);
+  if (paused && ev.type === "move") renderPace();
   if (!draining) drain();
 }
 
@@ -250,8 +254,15 @@ function settled() {
 async function drain() {
   draining = true;
   while (pending.length) {
+    if (paused && mode === "play" && !replaying) {  // the server plays on; its moves wait here until Resume
+      renderPace();
+      await new Promise((go) => { resume = go; });
+      continue;
+    }
     const wait = handle(pending.shift());
-    if (wait && !replaying && !rush) await pause(wait);
+    // a live game's speed stretches every hold but the wheel's own spin, which returns { ms }
+    const ms = wait && typeof wait === "object" ? wait.ms : (wait || 0) / (mode === "play" ? speed : 1);
+    if (ms && !replaying && !rush) await pause(ms);
   }
   draining = false;
   rush = false;
@@ -266,6 +277,7 @@ function handle(ev) {
       me = humans.length === 1 ? humans[0] : null;  // "You" only when one human plays
       seed = ev.seed;
       $("#thinking-panel").hidden = mode === "play" && humans.length > 0;  // it would give a bot's best guess away
+      renderPace();
       $("#status").textContent = mode === "replay" ? `Replay · ${rp.meta.name}` : `seed ${seed}`;
       break;
     case "round": {
@@ -299,7 +311,7 @@ function handle(ev) {
       }
       break;
     case "bonus_spin":
-      return spinBonus();
+      return { ms: spinBonus() };
     case "bonus_free":
       overlay({ who: "Every bonus round starts with", text: "R  S  T  L  N  E" });
       pending.unshift({ type: "bonus_lit", table: ev.table });
@@ -340,7 +352,7 @@ function handle(ev) {
       if (ev.wedge && !replaying) {  // the wheel turns first; its result shows once it stops
         spinTo(ev.wedge);
         pending.unshift({ type: "landed", move: ev });
-        return SPIN_MS;
+        return { ms: SPIN_MS };
       }
       if (ev.wedge) spinTo(ev.wedge);
       addMove(ev);
@@ -647,20 +659,26 @@ function mindSeats(bots, latest) {
 }
 
 // The charts: each one a toggle, saved in the browser, plotting every shown seat over this round's moves.
-// Expected worth is the worth of what the bot chose at each move: dollars in rounds 1 and 2, cards included,
-// and from round 3 its chance to win, the numbers it decides by.
+// Expected dollars and chance to win are what the bot chose at each move, valued both ways in every round: the one
+// it plays for is the worth it chose by, and the other comes from its work (logs before 9 December 2026 have only
+// the one it played for).
 const CHARTS_SAVED = "rstlne.mindcharts";
 const isWin = (p) => !!(p.win || (p.letters && p.letters.win_mode));
+const dollarsOf = (p) => (p.work && p.work.chosen ? p.work.chosen.dollars : isWin(p) ? null : chosen(p).v);
+const winOf = (p) => (p.work && p.work.chosen && p.work.chosen.win != null ? p.work.chosen.win : isWin(p) ? chosen(p).v : null);
 const MIND_CHARTS = [
   { key: "confidence", title: "Confidence", note: "in its best answer", y: (p) => p.confidence,
     tip: (p) => (p.best ? `${escapeHtml(p.best)}, ${pct(p.confidence)} sure` : "No answer in sight")
       + (Math.abs(p.raw - p.confidence) >= 0.005 ? ` (raw ${pct(p.raw)})` : "") },
-  { key: "worth", title: "Expected worth", y: (p) => chosen(p).v, tip: (p) => `${worth(chosen(p).v, isWin(p))}: ${chosen(p).what}` },
+  { key: "dollars", title: "Expected dollars", note: "this round, cards included", money: true, y: dollarsOf,
+    tip: (p) => `${money(Math.round(dollarsOf(p)))}: ${chosen(p).what}` },
+  { key: "win", title: "Chance to win", y: winOf,
+    tip: (p) => `${worth(winOf(p), true)} to win: ${chosen(p).what}${isWin(p) ? "" : ", as its win objective rates it (it plays this round for money)"}` },
   { key: "steal", title: "Steal odds", note: "an opponent solves first", y: (p) => p.p_steal, tip: (p) => `${pct(p.p_steal)} an opponent solves before its next turn` },
   { key: "shown", title: "Board showing", y: (p) => p.shown, tip: (p) => `${pct(p.shown)} of the board showing` },
   { key: "oov", title: "Outside its word lists", note: "share of its answers", y: (p) => p.oov, tip: (p) => `${pct(p.oov)} of its answers outside its word lists` },
 ];
-let mindCharts = new Set(store.get(CHARTS_SAVED, ["confidence"]));
+let mindCharts = new Set(store.get(CHARTS_SAVED, ["confidence"]).flatMap((k) => (k === "worth" ? ["dollars", "win"] : [k])));
 
 function chosen(p) {  // what it chose at this move and its worth: the known answer's plan, a move, or its letter
   if (p.planner && p.planner_values[p.planner] != null) {
@@ -693,7 +711,7 @@ function mindChart(def, round, on, latest) {
   const xs = all.map((p) => p.move);  // the whole round's moves, so a toggle never rescales the chart
   const x0 = xs.length ? Math.min(...xs) : 0;
   const x1 = x0 + Math.max(10, Math.ceil((Math.max(x0, ...xs) - x0 + 1) / 10) * 10);  // widens ten moves at a time
-  const dollars = def.key === "worth" && !all.some(isWin);
+  const dollars = !!def.money;
   const top = dollars ? niceTop(Math.max(0, ...all.map((p) => def.y(p) || 0))) : 1;  // every seat's, so a toggle never rescales it
   const label = (v) => (dollars ? shortMoney(v) : pct(v));
   const W = 360, H = 140, L = 36, R = 8, T = 8, B = 6;
@@ -712,8 +730,11 @@ function mindChart(def, round, on, latest) {
   const now = new Set(on.map((s) => latest[s]));
   svg += pts.map((p) => `<circle class="pt s${p.seat}${now.has(p) ? " now" : ""}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="${now.has(p) ? 5.5 : 4}"/>`).join("");
   svg += pts.map((p) => `<circle class="hit" data-i="${minds.indexOf(p)}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="10"/>`).join("");
-  const title = def.key !== "worth" ? def.title : dollars ? "Expected worth" : "Chance to win";
-  const note = def.key !== "worth" ? def.note : dollars ? "dollars this round, cards included" : "";
+  // which one it plays for this round, from its reads (a strategy can play every round for either)
+  const plays = all.length ? (all.some(isWin) ? "win" : "dollars") : null;
+  const title = def.title;
+  const note = def.key === "win" && plays === "dollars" ? "as its win objective rates it"
+    : def.key === "dollars" && plays === "win" ? "cards included; it plays to win" : def.note;
   return `<figure class="mind-chart" data-chart="${def.key}"><h3>${title}${note ? ` <span>${note}</span>` : ""}</h3>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} at each of each shown seat's moves this round">${svg}</svg>
     <div class="mind-tip" hidden></div></figure>`;
@@ -1208,7 +1229,28 @@ function spinTo(wedge) {
 
 // ---------- The human's controls ----------
 
+// A live game's speed (every hold but the wheel's spin, saved in the browser) and, with no human seated, Pause:
+// the page stops between moves while the server plays on, and Resume goes on from there.
+function renderPace() {
+  const box = $("#pace");
+  if (mode !== "play" || over || !seats.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const waiting = pending.filter((e) => e.type === "move").length;
+  box.innerHTML = `<label class="toggle">Speed <select data-t="speed" aria-label="Speed">${[0.5, 0.75, 1, 2].map((v) =>
+      `<option value="${v}"${v === speed ? " selected" : ""}>${v}×</option>`).join("")}</select></label>`
+    + (humans.length ? "" : `<button class="chip" data-t="pause">${paused ? "Resume" : "Pause"}</button>`)
+    + (paused ? `<span class="waiting-count">Paused${waiting ? ` · ${waiting} move${waiting > 1 ? "s" : ""} waiting` : ""}</span>` : "");
+  box.querySelector('[data-t="speed"]').onchange = (e) => { speed = Number(e.target.value); store.set("rstlne.speed", speed); e.target.blur(); };
+  const b = box.querySelector('[data-t="pause"]');
+  if (b) b.onclick = () => {
+    paused = !paused;
+    if (!paused && resume) { const go = resume; resume = null; go(); }
+    renderPace();
+  };
+}
+
 function renderControls() {
+  renderPace();
   const box = $("#controls");
   clearInterval(clockTimer);
   if (mode !== "play") return;

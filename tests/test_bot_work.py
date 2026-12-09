@@ -21,9 +21,9 @@ WORDS.update({"WELL-KNOWN": 40, "WHEAT": 30, "BANANAS": 20, "GOLDEN": 30, "FRACT
 close = lambda a, b: a == pytest.approx(b, rel=1e-9, abs=1e-9)
 
 
-def game(rules, spec, path, show):
-    reader = WordListReader(WORDS, V6)
-    players = [BotPlayer(i, rules, spec, reader, version=6, knobs=V6) for i in range(3)]
+def game(rules, spec, path, show, knobs=V6):
+    reader = WordListReader(WORDS, knobs)
+    players = [BotPlayer(i, rules, spec, reader, version=6, knobs=knobs) for i in range(3)]
     for p in players:
         p.show_work = show
     with GameLog(path, start(rules, spec), players) as log:
@@ -142,3 +142,39 @@ def test_a_hybrids_steal_odds_show_its_models_own_curve():
     assert close(parts["as_model"], 1 / (1 + 2.718281828459045 ** -(-3.0 + 4.0 * 0.4 + 2.0 * 0.6 + 1.5)))
     assert close(parts["as_bot"], logistic(knobs.steal_turn_bot, 0.4, 0.6))
     assert close(parts["prior"], steal.turn_prior(1, 0.4, 0.6)) and close(parts["q"], steal.q(1, 0.4, 0.6))
+
+
+def chose_by(raw):
+    """The worth the bot chose by: its known-answer plan's, its turn choice's, or its letter's."""
+    if raw.get("planner_values"):
+        return raw["planner_values"][raw["planner"]]
+    if raw.get("values"):
+        return raw["values"][raw["chose"]]
+    return raw["letter_pick"]["ranked"][0][3]
+
+
+def check_chosen(rows):
+    """Every move it valued shows its expected dollars and its chance to win, the one it decides by being exactly
+    the worth it chose by. Returns the rounds where it played for money and for wins."""
+    modes = {"money": set(), "wins": set()}
+    for r in rows:
+        raw = r["raw"]
+        chosen = (raw.get("work") or {}).get("chosen")
+        if chosen is None:
+            continue
+        win_mode = raw["work"]["win"]
+        assert 0 <= chosen["win"] <= 1 and chosen["dollars"] >= 0
+        assert close(chosen["win"] if win_mode else chosen["dollars"], chose_by(raw))
+        modes["wins" if win_mode else "money"].add(r["state"]["round"]["number"])
+    return modes
+
+
+def test_every_valued_move_shows_its_dollars_and_its_chance_to_win(rows):
+    assert check_chosen(rows) == {"money": {1, 2}, "wins": {3, 4}}
+
+
+@pytest.mark.parametrize("variant, modes", [("all_money", {"money": {1, 2, 3, 4}, "wins": set()}),
+                                            ("all_wins", {"money": set(), "wins": {1, 2, 3, 4}})])
+def test_a_money_only_or_wins_only_bot_still_shows_both(rules, wheel_spec, tmp_path, variant, modes):
+    knobs = replace(versions.strategy_knobs(6, variant), samples=120)
+    assert check_chosen(game(rules, wheel_spec, tmp_path / f"{variant}.jsonl", show=True, knobs=knobs)) == modes

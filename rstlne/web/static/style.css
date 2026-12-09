@@ -223,6 +223,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   background: rgba(10, 6, 26, .78); border: 1px solid var(--edge); backdrop-filter: blur(6px);
 }
 .controls .waiting { color: var(--ink2); align-self: center; }
+.pace { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; margin: -6px 0 14px; color: var(--ink2); font-size: 13px; }
+.pace .toggle { display: inline-flex; gap: 6px; align-items: center; }
+.pace select { padding: 5px 8px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(0, 0, 0, .35); }
+.pace .chip { padding: 5px 14px; }
+.pace .waiting-count { color: var(--gold-2); }
 .controls .waiting b { color: var(--ink); }
 .dots::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
@@ -308,6 +313,7 @@ button.mind-seat { cursor: pointer; }
 button.mind-seat:not(.on) .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 button.mind-seat:hover { border-color: var(--ink2); }
 .mind-chart { margin: 0; position: relative; }
+.mind-chart h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mind-chart h3 span { margin-left: 6px; color: var(--muted); letter-spacing: .02em; text-transform: none; font-weight: 500; }
 .mind-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mind-chart .grid { stroke: var(--edge); stroke-width: 1; }
