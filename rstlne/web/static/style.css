@@ -278,6 +278,70 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .think-body p.work { color: var(--ink2); font-size: .92em; }  /* --verbose working, set under the line it explains */
 .think .more { margin-top: 4px; padding: 2px 10px; font-size: 12px; border-radius: 999px; }
 
+/* The bot's read: its confidence over the round, its top answers, and what it weighed */
+#mind-panel { grid-column: 1 / -1; }
+.mind { font-size: 13.5px; }
+.mind h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
+.mind h3 span { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.mind .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.mind .s0.dot, .mind-key i.s0 { background: var(--seat-0); }
+.mind .s1.dot, .mind-key i.s1 { background: var(--seat-1); }
+.mind .s2.dot, .mind-key i.s2 { background: var(--seat-2); }
+.mind-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 10px; color: var(--ink2); }
+.mind-head b { color: var(--ink); }
+.mind-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.mind-grid.single { grid-template-columns: minmax(0, 1fr); max-width: 620px; }
+.mind-chart { margin: 0; position: relative; }
+.mind-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mind-chart .grid { stroke: var(--edge); stroke-width: 1; }
+.mind-chart .axis { fill: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+.mind-chart .boardarea { fill: rgba(195, 184, 224, .13); }
+.mind-chart .sure { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 4 3; }
+.mind-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.mind-chart .line.s0 { stroke: var(--seat-0); } .mind-chart .line.s1 { stroke: var(--seat-1); } .mind-chart .line.s2 { stroke: var(--seat-2); }
+.mind-chart .pt { stroke: var(--stage-2); stroke-width: 2; }
+.mind-chart .pt.s0 { fill: var(--seat-0); } .mind-chart .pt.s1 { fill: var(--seat-1); } .mind-chart .pt.s2 { fill: var(--seat-2); }
+.mind-chart .pt.now { stroke: var(--ink); }
+.mind-chart .ring { fill: none; stroke-width: 2; }
+.mind-chart .ring.solved { stroke: var(--green); } .mind-chart .ring.wrong { stroke: var(--red); }
+.mind-chart .hit { fill: transparent; }
+.mind-chart .hit:hover { fill: rgba(255, 255, 255, .08); }
+.mind-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--ink2); }
+.mind-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.mind-key i.boardkey { border-radius: 2px; background: rgba(195, 184, 224, .3); }
+.mind-key i.surekey { width: 14px; height: 0; border-radius: 0; border-top: 1px dashed var(--ink2); vertical-align: 3px; }
+.mind-key i.ringkey { background: none; border: 2px solid var(--green); width: 7px; height: 7px; }
+.mind-tip { position: absolute; z-index: 5; width: 220px; padding: 7px 9px; border-radius: 8px; pointer-events: none;
+  background: var(--stage-3); border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); font-size: 12.5px; line-height: 1.4; }
+.mind-tip span { color: var(--ink2); }
+.mind-answers ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.mind-answers li { display: grid; grid-template-columns: minmax(0, 1fr) 72px 38px; gap: 8px; align-items: center; }
+.mind-answers .ans { overflow-wrap: anywhere; font-weight: 700; letter-spacing: .03em; }
+.mind-answers .bar { height: 6px; border-radius: 3px; background: var(--glass-2); overflow: hidden; }
+.mind-answers .bar i { display: block; height: 100%; border-radius: 3px; background: var(--ink2); }
+.mind-answers li.best .bar i { background: var(--gold); }
+.mind-answers li.best .ans { color: var(--gold-2); }
+.mind-answers li.right .ans::after { content: " ✓ the answer"; color: var(--green); font-weight: 500; letter-spacing: 0; }
+.mind-answers li.rest .ans { font-weight: 500; font-style: italic; color: var(--ink2); letter-spacing: 0; }
+.mind-answers li.rest .bar i { background: var(--muted); }
+.mind-answers .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.mind-note { margin: 0 0 6px; color: var(--ink2); font-style: italic; }
+.mind-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; margin-top: 14px; }
+.mind .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mind .opt { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); color: var(--ink2); }
+.mind .opt b { margin-left: 6px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mind .opt.on { border-color: var(--gold); background: rgba(255, 201, 74, .12); color: var(--gold-2); }
+.mind-letters table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mind-letters th, .mind-letters td { padding: 2px 14px 2px 0; text-align: right; }
+.mind-letters th { font-size: 11px; font-weight: 500; color: var(--muted); }
+.mind-letters th:first-child, .mind-letters td.ltr { text-align: left; }
+.mind-letters td.ltr { font-weight: 900; }
+.mind-letters tr.on td { color: var(--gold-2); }
+.mind-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; color: var(--ink2); }
+.mind-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.mind-ask { margin: 6px 0 0; color: var(--ink2); }
+@media (max-width: 720px) { .mind-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* Result */
 .over { display: grid; gap: 16px; margin-top: 10px; }
 .over .board-wrap { min-height: 0; }

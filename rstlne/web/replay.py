@@ -33,7 +33,7 @@ from rstlne.players.bot import versions
 from rstlne.players.bot.player import explain
 from rstlne.players.decision import decision_lines
 from rstlne.players.hybrid import ask_line
-from rstlne.web.session import Narrator
+from rstlne.web.session import Narrator, mind_of
 
 
 def label_of(seat: dict) -> str:
@@ -154,7 +154,9 @@ def replay(path: Path) -> dict:
                              f"{' on wedge ' + str(landed[1]) if landed[1] else ''}")
         raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
         skipped = got.outcome == "forfeit" and bool(raw.get("skipped"))
-        events += narrator.move(before, state, [] if skipped else thoughts_of(seats[row["seat"]], raw), skipped=skipped)
+        seat = seats[row["seat"]]
+        events += narrator.move(before, state, [] if skipped else thoughts_of(seat, raw), skipped=skipped,
+                                mind=None if skipped else mind_of(seat, raw))
     if summary is not None:
         usage = [{"model": labels[i], **u} for i, u in enumerate(summary.get("usage_by_seat") or []) if (u or {}).get("calls")]
         usage = [{"model": u["model"], "calls": u.get("calls", 0), "tokens": u.get("total_tokens", 0),

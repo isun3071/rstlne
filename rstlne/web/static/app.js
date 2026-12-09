@@ -41,6 +41,9 @@ let thinkingSeat = null;  // the bot or model the server says is about to move
 let bonusSpun = false;
 let bonusRevealed = false;   // the bonus wheel turns once, when the bonus round starts    // the <ol> the next move goes into
 let rp = null;           // the replay: meta, groups of events, position, playing, speed, stops
+// The bot's read: each bot or hybrid move's read of the board, the board's share showing as each move is decided
+// (by round), and each move by its number, for the chart's hover text
+let minds = [], trail = {}, moveInfo = {}, lastIndex = 0, mindQueued = false;
 
 const short = (label) => String(label).split(" + ").map((p) => (p.includes("/") ? p.split("/").pop() : p)).join(" + ");
 const money = (n) => "$" + Number(n).toLocaleString("en-US");
@@ -184,8 +187,9 @@ async function startGame() {
 function resetBoard() {
   table = null; prompt = null; thoughts = {}; lastShown = new Set(); over = false; roundList = null;
   thinkingSeat = null; bonusSpun = false; bonusRevealed = false; wheelSignature = "";
+  minds = []; trail = {}; moveInfo = {}; lastIndex = 0;
   pending.length = 0;
-  $("#moves").innerHTML = ""; $("#thinking").innerHTML = ""; $("#banner").hidden = true; $("#answer").hidden = true; $("#call").hidden = true;
+  $("#moves").innerHTML = ""; $("#thinking").innerHTML = ""; $("#mind").innerHTML = ""; $("#mind-panel").hidden = true; $("#banner").hidden = true; $("#answer").hidden = true; $("#call").hidden = true;
   $("#source").hidden = true;
   $("#board").innerHTML = ""; $("#category").textContent = ""; $("#round-line").textContent = "";
   $("#controls").innerHTML = "";
@@ -279,6 +283,7 @@ function handle(ev) {
     }
     case "table":
       table = ev;
+      if (ev.round) noteBoard(ev);
       $("#banner").hidden = true;
       $("#source").hidden = true;
       $("#board").classList.remove("solved");
@@ -307,6 +312,7 @@ function handle(ev) {
       renderControls();
       break;
     case "move": {
+      moveInfo[ev.index] = ev;
       if (!replaying && staged(ev.seat)) {  // a breather after the last move before this one plays
         const gap = GAP_MS - (performance.now() - lastMoveAt);
         if (gap > 40) { pending.unshift(ev); return gap; }
@@ -393,6 +399,10 @@ function handle(ev) {
     case "thoughts":
       thoughts[ev.seat] = ev.lines;
       renderThoughts();
+      break;
+    case "mind":
+      minds.push(ev);
+      queueMind();
       break;
     case "solved":
       drawBoard(ev.rows, true);
@@ -553,6 +563,167 @@ function renderThoughts() {
   });
 }
 
+// The bot's read: what a bot or hybrid made of the board when it last moved, and its confidence over the round.
+// It comes only when no human plays (the server holds it back, as it does the Thinking panel).
+
+const MOVE_NAMES = { spin: "Spin", buy_vowel: "Buy a vowel", solve: "Solve" };
+const pct = (p) => `${Math.round(p * 100)}%`;
+const worth = (v, win) => (win ? `${(v * 100).toFixed(1)}%` : (v < 0 ? "−" : "") + money(Math.round(Math.abs(v))));
+
+function shareOf(rows) {  // letter squares showing over all letter squares, as the bot counts them
+  let shown = 0, hidden = 0;
+  for (const row of rows) for (const ch of row) { if (ch === "_") hidden++; else if (/[A-Z]/.test(ch)) shown++; }
+  return shown + hidden ? shown / (shown + hidden) : 1;
+}
+
+function noteBoard(t) {  // the board as the next move is decided
+  const points = (trail[t.round] ||= []), x = lastIndex + 1, y = shareOf(t.rows);
+  if (points.length && points[points.length - 1].x === x) points[points.length - 1].y = y;
+  else points.push({ x, y });
+  queueMind();
+}
+
+function queueMind() {  // one drawing a frame: a seek handles a whole game's events at once
+  if (mindQueued) return;
+  mindQueued = true;
+  requestAnimationFrame(() => { mindQueued = false; renderMind(); });
+}
+
+function roundAnswer(round) {  // a replay's answer for the round, when its switch shows it
+  if (mode !== "replay" || !rp || !rp.reveal) return null;
+  const r = rp.meta.rounds.find((x) => x.round === round);
+  return r ? r.answer : null;
+}
+
+function renderMind() {
+  const panel = $("#mind-panel");
+  if (!minds.length || (mode === "play" && humans.length)) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const round = table ? table.round : minds[minds.length - 1].round;
+  const last = minds[minds.length - 1];
+  const m = last.round === round ? last : null;
+  const label = (s) => `Seat ${s + 1} · ${escapeHtml(short(seats[s] ? seats[s].label : ""))}`;
+  let html = m
+    ? `<div class="mind-head"><span class="dot s${m.seat}"></span><b>${label(m.seat)}</b>
+        <span>move ${m.move}${m.round ? "" : " · bonus round"} · ${pct(m.shown)} of the board showing</span></div>`
+    : `<div class="mind-head"><span>No bot has moved yet this round.</span></div>`;
+  const chart = round ? mindChart(round, m) : "";
+  html += `<div class="mind-grid${chart ? "" : " single"}">${chart}${m ? mindAnswers(m, roundAnswer(m.round)) : ""}</div>`;
+  if (m) html += mindDetails(m);
+  $("#mind").innerHTML = html;
+  const fig = $("#mind .mind-chart");
+  if (fig) wireChart(fig);
+}
+
+function mindChart(round, current) {
+  const pts = minds.filter((p) => p.round === round), board = trail[round] || [];
+  if (!pts.length && !board.length) return "";
+  const xs = [...pts.map((p) => p.move), ...board.map((b) => b.x)];
+  const x0 = Math.min(...xs), x1 = Math.max(x0 + 6, ...xs);
+  const W = 360, H = 160, L = 32, R = 8, T = 8, B = 18;
+  const X = (x) => L + ((x - x0) / (x1 - x0)) * (W - L - R);
+  const Y = (y) => T + (1 - y) * (H - T - B);
+  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
+    <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>`).join("");
+  if (board.length) {  // the board showing, as a step: each move's board holds until the next
+    let d = `M${X(board[0].x)},${Y(0)} V${Y(board[0].y)}`;
+    for (let i = 1; i < board.length; i++) d += ` H${X(board[i].x)} V${Y(board[i].y)}`;
+    d += ` H${X(Math.min(x1, board[board.length - 1].x + 1))} V${Y(0)} Z`;
+    svg += `<path class="boardarea" d="${d}"/>`;
+  }
+  const sure = pts.find((p) => p.sure_at != null);
+  if (sure) svg += `<line class="sure" x1="${L}" x2="${W - R}" y1="${Y(sure.sure_at)}" y2="${Y(sure.sure_at)}"/>
+    <text class="axis" x="${L + 4}" y="${Y(sure.sure_at) + 11}">sure, ${pct(sure.sure_at)}</text>`;
+  svg += `<text class="axis" x="${L}" y="${H - 4}">move ${x0}</text>
+    <text class="axis" x="${W - R}" y="${H - 4}" text-anchor="end">move ${Math.max(...xs)}</text>`;
+  const bySeat = {};
+  for (const p of pts) (bySeat[p.seat] ||= []).push(p);
+  for (const [s, list] of Object.entries(bySeat)) {
+    if (list.length > 1) svg += `<polyline class="line s${s}" points="${list.map((p) => `${X(p.move)},${Y(p.confidence)}`).join(" ")}"/>`;
+  }
+  for (const p of pts) {
+    const mv = moveInfo[p.move];
+    if (mv && SOLVE_KINDS.has(mv.kind)) {
+      svg += `<circle class="ring ${mv.outcome === "solved" ? "solved" : "wrong"}" cx="${X(p.move)}" cy="${Y(p.confidence)}" r="7.5"/>`;
+    }
+    svg += `<circle class="pt s${p.seat}${p === current ? " now" : ""}" cx="${X(p.move)}" cy="${Y(p.confidence)}" r="${p === current ? 5.5 : 4}"/>`;
+  }
+  svg += pts.map((p) => `<circle class="hit" data-i="${minds.indexOf(p)}" cx="${X(p.move)}" cy="${Y(p.confidence)}" r="10"/>`).join("");
+  const seatsShown = Object.keys(bySeat);
+  const key = (seatsShown.length > 1 ? seatsShown.map((s) => `<span><i class="s${s}"></i>Seat ${Number(s) + 1}</span>`).join("") : "")
+    + `<span><i class="boardkey"></i>Board showing</span>` + (sure ? `<span><i class="surekey"></i>Sure enough to treat as known</span>` : "")
+    + `<span><i class="ringkey"></i>A solve</span>`;
+  return `<figure class="mind-chart"><h3>Confidence in its best answer, this round</h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The bot's confidence in its best answer at each of its moves this round">${svg}</svg>
+    <div class="mind-key">${key}</div><div class="mind-tip" hidden></div></figure>`;
+}
+
+function wireChart(fig) {
+  const tip = fig.querySelector(".mind-tip");
+  fig.querySelectorAll(".hit").forEach((c) => {
+    const p = minds[Number(c.dataset.i)];
+    c.onmouseenter = () => {
+      const mv = moveInfo[p.move];
+      tip.innerHTML = `<b>Move ${p.move} · Seat ${p.seat + 1}</b><br>${p.best ? `${escapeHtml(p.best)}, ${pct(p.confidence)} sure` : "No answer in sight"}`
+        + (Math.abs(p.raw - p.confidence) >= 0.005 ? ` (raw ${pct(p.raw)})` : "") + `<br>${pct(p.shown)} of the board showing`
+        + (mv ? `<br><span>${escapeHtml(mv.text)}</span>` : "");
+      tip.hidden = false;
+      const box = fig.getBoundingClientRect(), at = c.getBoundingClientRect();
+      const left = at.left - box.left + at.width / 2;
+      tip.style.left = `${Math.min(Math.max(left - 110, 0), box.width - 220)}px`;
+      tip.style.top = `${at.top - box.top - tip.offsetHeight - 4}px`;
+    };
+    c.onmouseleave = () => { tip.hidden = true; };
+    if (mode === "replay") { c.style.cursor = "pointer"; c.onclick = () => seek(p.move); }
+  });
+}
+
+function mindAnswers(m, answer) {
+  const row = (name, p, cls) => `<li class="${cls}"><span class="ans">${escapeHtml(name)}</span>
+    <span class="bar"><i style="width:${(Math.max(0, p) * 100).toFixed(1)}%"></i></span><span class="pct">${pct(p)}</span></li>`;
+  const listed = m.answers.map(([a, p], i) => row(a, p, `${i === 0 ? "best" : ""}${answer && a === answer ? " right" : ""}`));
+  const others = m.distinct - m.answers.length;
+  const rest = Math.max(0, 1 - m.answers.reduce((s, [, p]) => s + p, 0) - m.oov);
+  if (others > 0) listed.push(row(`${others} other answer${others > 1 ? "s" : ""}`, rest, "rest"));
+  if (m.oov > 0 || !m.answers.length) listed.push(row("Outside its word lists", m.oov, "rest"));
+  const missing = answer && !m.answers.some(([a]) => a === answer) ? `<p class="mind-note">The answer, ${escapeHtml(answer)}, isn't among them.</p>` : "";
+  return `<div class="mind-answers"><h3>Top answers <span>share of the answers it sampled</span></h3>
+    ${m.answers.length ? "" : `<p class="mind-note">No answer in sight yet.</p>`}<ol>${listed.join("")}</ol>${missing}</div>`;
+}
+
+function mindDetails(m) {
+  // A letter call weighs no moves: show the turn choice that led to it, as the Thinking panel does
+  const turn = Object.keys(m.values).length || m.planner ? m
+    : [...minds].reverse().find((p) => p.seat === m.seat && p.round === m.round && p.move < m.move && (Object.keys(p.values).length || p.planner));
+  const options = (entries, chosen, win) => `<div class="chips">${entries.map(([k, v]) =>
+    `<span class="opt${k === chosen ? " on" : ""}">${escapeHtml(k)}<b>${worth(v, win)}</b></span>`).join("")}</div>`;
+  const from = turn && turn !== m ? ` <span>its turn, move ${turn.move}</span>` : "";
+  const parts = [];
+  if (turn && Object.keys(turn.values).length) {
+    const chose = turn.chose || Object.entries(turn.values).sort((a, b) => b[1] - a[1])[0][0];
+    parts.push(`<div><h3>Each move's ${turn.win ? "chance to win" : "worth"}${from}</h3>${options(
+      Object.entries(turn.values).map(([k, v]) => [MOVE_NAMES[k] || k, v]), MOVE_NAMES[chose] || chose, turn.win)}</div>`);
+  }
+  if (turn && turn.planner) {
+    const names = { spin: "Spin again", solve: "Solve" };
+    parts.push(`<div><h3>Knows the answer${from}</h3>${options(
+      Object.entries(turn.planner_values).map(([k, v]) => [names[k] || k, v]), names[turn.planner] || turn.planner, turn.win)}</div>`);
+  }
+  if (m.letters && m.letters.ranked && m.letters.ranked.length) {
+    const win = !!m.letters.win_mode;
+    const rows = m.letters.ranked.map(([k, p, n, v], i) => `<tr class="${i === 0 ? "on" : ""}"><td class="ltr">${escapeHtml(k)}</td>
+      <td>${pct(p)}</td><td>${Number(n).toFixed(1)}</td><td>${v == null ? "–" : worth(v, win)}</td></tr>`).join("");
+    parts.push(`<div class="mind-letters"><h3>${escapeHtml(m.letters.verb)} <span>and the letters it weighed</span></h3>
+      <table><thead><tr><th>Letter</th><th>Hit</th><th>Copies</th><th>${win ? "Win" : "Worth"}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+  }
+  const stats = [`Confidence <b>${pct(m.confidence)}</b>${Math.abs(m.raw - m.confidence) >= 0.005 ? ` (raw ${pct(m.raw)})` : ""}`];
+  if (m.p_steal != null) stats.push(`An opponent solves before its next turn <b>${pct(m.p_steal)}</b>`);
+  if (m.distinct) stats.push(`Answers sampled <b>${m.distinct}</b>`);
+  return (parts.length ? `<div class="mind-rows">${parts.join("")}</div>` : "")
+    + `<div class="mind-stats">${stats.map((s) => `<span>${s}</span>`).join("")}</div>`
+    + (m.ask ? `<p class="mind-ask">${escapeHtml(m.ask)}</p>` : "");
+}
+
 // The Moves panel: a section per round, newest first, each move marked by its seat and what it did.
 
 function startRound(title, category) {
@@ -580,6 +751,7 @@ function addMove(ev) {
   if (mode === "replay") { li.dataset.index = ev.index; li.onclick = () => seek(ev.index); }
   roundList.prepend(li);
   lastMoveAt = performance.now();
+  lastIndex = Math.max(lastIndex, ev.index || 0);
 }
 
 function addInfo(text) {
@@ -1125,7 +1297,7 @@ function renderTransport() {
   box.querySelector('[data-t="play"]').onclick = play;
   box.querySelector('[data-t="speed"]').onchange = (e) => { rp.speed = Number(e.target.value); e.target.blur(); };
   box.querySelector('[data-t="animate"]').onchange = (e) => { rp.animate = e.target.checked; store.set(ANIMATE_SAVED, rp.animate); e.target.blur(); };
-  box.querySelector('[data-t="reveal"]').onchange = (e) => { rp.reveal = e.target.checked; drawAnswer(); };
+  box.querySelector('[data-t="reveal"]').onchange = (e) => { rp.reveal = e.target.checked; drawAnswer(); queueMind(); };
   box.querySelector('[data-t="scrub"]').oninput = (e) => seek(Number(e.target.value));
   box.querySelectorAll("[data-stop]").forEach((b) => {
     b.onclick = () => {

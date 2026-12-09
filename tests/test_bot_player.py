@@ -189,6 +189,21 @@ def test_a_decision_records_what_explain_reads(rules, wheel_spec):
     assert bot.thoughts() == explain(raw)
 
 
+def test_a_decision_records_the_readers_top_five_answers(rules, wheel_spec):
+    from bot_fixtures import belief, view_at
+    answers = [(f"ANSWER {c}", p) for c, p in zip("ABCDEFG", (0.3, 0.2, 0.15, 0.1, 0.08, 0.05, 0.02))]
+
+    class Fixed:
+        name = "fixed"
+
+        def read(self, view, refuted=frozenset(), suggested=None):
+            return belief(answers, T=(0.5, 1.0), N=(0.4, 1.0), E=(0.6, 1.5))
+
+    bot = BotPlayer(0, rules, wheel_spec, Fixed(), version=6)
+    bot.decide(view_at(rules, wheel_spec, bank=1000)[0])
+    assert bot.last_call.raw["answers"] == [list(a) for a in answers[:5]]
+
+
 def test_how_the_bot_weighed_its_turn_stays_up_through_the_consonant_call(rules, wheel_spec):
     bot = bots(rules, wheel_spec)[0]
     state = start(rules, wheel_spec)

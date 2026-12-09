@@ -120,8 +120,61 @@ def test_with_a_human_seated_the_thinking_panel_stays_hidden(rules, wheel_spec, 
     assert events[-1]["seat"] == 0
     game.submit("solve break the ice")
     events += collect(game, lambda e: e["type"] == "move" and e["seat"] == 0)
-    assert not any(e["type"] == "thoughts" for e in events)
+    assert not any(e["type"] in ("thoughts", "mind") for e in events)  # nor the bot's read: it shows its answers
     game.stop()
+
+
+# The bot's read: what a bot or hybrid made of the board when it moved
+
+def test_the_bots_read_comes_from_its_record_with_the_confidence_it_acts_on():
+    from rstlne.players.bot import calibration, versions
+    from rstlne.web.session import mind_of
+    record = {"version": 6, "confidence": 0.9, "best": "HOT COCOA", "answers": [["HOT COCOA", 0.9], ["HOT TACOS", 0.05]],
+              "distinct": 4, "oov": 0.02, "p_steal": 0.3, "values": {"spin": 1200.0, "solve": 900.0}, "chose": "spin",
+              "win_mode": False, "letter_pick": {"verb": "Calls", "win_mode": False, "ranked": [["T", 0.8, 1.5, 900.0]]}}
+    mind = mind_of({"kind": "bot", "version": 6}, record)
+    assert mind["confidence"] == pytest.approx(calibration.curve(versions.knobs(6).calibration)(0.9))
+    assert mind["confidence"] != 0.9 and mind["raw"] == 0.9  # v6 acts on its calibrated confidence, not the raw one
+    assert mind["sure_at"] == versions.knobs(6).known_answer
+    assert mind["answers"] == record["answers"] and mind["oov"] == 0.02 and mind["distinct"] == 4
+    assert mind["values"] == record["values"] and mind["chose"] == "spin" and mind["win"] is False
+    assert mind["p_steal"] == 0.3 and mind["letters"] == record["letter_pick"]
+
+
+def test_only_a_bot_or_a_hybrid_has_a_read_and_a_skipped_turn_has_none():
+    from rstlne.web.session import mind_of
+    assert mind_of({"kind": "llm", "model": "x/y"}, {"content": "spin"}) is None
+    assert mind_of({"kind": "bot", "version": 6}, {"api_failure": "timeout", "skipped": True}) is None
+    assert mind_of({"kind": "bot", "version": 6}, {}) is None
+
+
+def test_a_hybrids_read_says_what_its_model_said():
+    from rstlne.players.hybrid import ask_line
+    from rstlne.web.session import mind_of
+    ask = {"status": "used", "reply": {"solvable": True, "answer": "HOT COCOA"}, "trust": 0.8,
+           "reader_confidence": 0.4, "merged_confidence": 0.85}
+    record = {"version": 6, "confidence": 0.85, "best": "HOT COCOA", "answers": [["HOT COCOA", 0.85]], "distinct": 3,
+              "oov": 0.05, "p_steal": 0.2, "values": {}, "ask": ask}
+    seat = {"kind": "hybrid", "version": 6, "model": "openai/gpt-6-luna"}
+    assert mind_of(seat, record)["ask"] == ask_line("openai/gpt-6-luna", ask)
+    assert mind_of(seat, {**record, "ask": None})["ask"] is None
+
+
+def test_each_bot_move_streams_its_read_and_a_replay_gives_back_the_same_reads(rules, wheel_spec, tmp_path):
+    from rstlne.web.replay import replay
+    players = [bot(i, rules, wheel_spec) for i in range(3)]
+    game = WebGame(state(rules, wheel_spec), players, tmp_path / "game.jsonl", pause=0, solve_pause=0)
+    game.start()
+    events = collect(game, lambda e: e["type"] == "over")
+    minds = [e for e in events if e["type"] == "mind"]
+    assert len(minds) == sum(e["type"] == "move" for e in events)  # every move here is a bot's
+    for i, e in enumerate(events):
+        if e["type"] == "mind":
+            move = next(m for m in reversed(events[:i]) if m["type"] == "move")
+            assert e["seat"] == move["seat"] and e["move"] == move["index"]
+            assert 0 <= e["shown"] <= 1 and 0 <= e["confidence"] <= 1 and len(e["answers"]) <= 5
+    assert {e["round"] for e in minds} == {1, 2, 3, 4, None}  # four rounds, then the bonus round
+    assert [e for e in replay(tmp_path / "game.jsonl")["events"] if e["type"] == "mind"] == json.loads(json.dumps(minds))
 
 
 def test_stopping_a_game_ends_its_thread(rules, wheel_spec, tmp_path):

@@ -22,7 +22,10 @@ from rstlne.live import board_rows, missed_money
 from rstlne.narrate import describe, money, wedge_text
 from rstlne.llm.openrouter import Usage
 from rstlne.players.base import CallRecord, InvalidResponse, Player
+from rstlne.players.bot import calibration, versions
+from rstlne.players.bot.player import share_revealed
 from rstlne.players.decision import DecisionPlayer
+from rstlne.players.hybrid import ask_line
 from rstlne.players.human_cli import parse_command, prompt
 from rstlne.players.llm import LLMPlayer
 from rstlne.runner import GameLog, play_game
@@ -52,6 +55,28 @@ def table_json(view: PublicView, seats: Sequence[str]) -> dict:
         "legal": list(view.legal_actions), "bonus_consonants": view.bonus_consonants,
         "wheel": [wedge_json(w) for w in view.wheel], "mystery_flipped": view.mystery_flipped,
         "seats": list(seats),
+    }
+
+
+def mind_of(seat: dict, raw: dict | None) -> dict | None:
+    """What a bot or hybrid made of the board when it moved, from the record its player logged, for the page's
+    bot's read: its confidence as it acts on it (calibrated, from its version) and the raw one, its top answers,
+    what each move it weighed was worth, the letters it weighed, the steal odds, and for a hybrid, what its model
+    said. Other seats, and a turn skipped after a model's calls failed, have none."""
+    if seat.get("kind") not in ("bot", "hybrid") or not isinstance(raw, dict) or "confidence" not in raw:
+        return None
+    knobs = versions.VERSIONS.get(raw.get("version", seat.get("version")))
+    acts_on = calibration.curve(knobs.calibration) if knobs else (lambda c: c)
+    ask = raw.get("ask")
+    return {
+        "confidence": acts_on(raw["confidence"]), "raw": raw["confidence"],
+        "sure_at": knobs.known_answer if knobs else None,
+        "best": raw.get("best"), "answers": raw.get("answers") or [], "oov": raw.get("oov", 0.0),
+        "distinct": raw.get("distinct") or 0, "p_steal": raw.get("p_steal"), "win": bool(raw.get("win_mode")),
+        "values": raw.get("values") or {}, "chose": raw.get("chose"),
+        "planner": raw.get("planner"), "planner_values": raw.get("planner_values") or {},
+        "letters": raw.get("letter_pick"),
+        "ask": ask_line(str(seat.get("model")), ask) if seat.get("kind") == "hybrid" and ask else None,
     }
 
 
@@ -91,8 +116,9 @@ class Narrator:
         return []
 
     def move(self, before: GameState, state: GameState, thoughts: Sequence[str] = (), hold: float = 0,
-             skipped: bool = False) -> list[dict]:
-        """The events for one applied action: the move, any thinking, a solved board, the next round, the table."""
+             skipped: bool = False, mind: dict | None = None) -> list[dict]:
+        """The events for one applied action: the move, any thinking and a bot's read (mind_of), a solved board,
+        the next round, the table."""
         result = state.last
         self.moves += 1
         text = describe(result, self.viewer, self.names)
@@ -107,6 +133,10 @@ class Narrator:
         events = [move]
         if self.thoughts and thoughts:
             events.append({"type": "thoughts", "seat": result.seat, "lines": [t for t in thoughts if t.strip()]})
+        if self.thoughts and mind:  # the board it read is the one it moved on
+            events.append({"type": "mind", "seat": result.seat, "move": self.moves,
+                           "round": before.round.number if before.round else None,
+                           "shown": share_revealed(public_view(before, result.seat).board), **mind})
         puzzle = before.round.puzzle if before.round else None
         source = self._source(before)
         if result.outcome == "solved" and puzzle:
@@ -362,7 +392,9 @@ class WebGame:
         hold = self.solve_pause if self.pause else 0
         raw = player.last_call.raw if player.last_call and isinstance(player.last_call.raw, dict) else {}
         skipped = state.last.outcome == "forfeit" and bool(raw.get("skipped"))
-        for event in self.narrator.move(before, state, [] if skipped else player.thoughts(verbose=self.verbose), hold, skipped=skipped):
+        thoughts = [] if skipped else player.thoughts(verbose=self.verbose)
+        mind = None if skipped else mind_of(player.describe(), raw)
+        for event in self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind):
             self.emit(event)
             if event["type"] == "solved" and hold:
                 self.sleep(hold)

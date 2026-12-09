@@ -236,7 +236,7 @@ class BotPlayer(Player):
     def decide(self, view: PublicView, error: str | None = None) -> Action:
         belief = self._belief(view)
         self._record = {"version": self.version, "confidence": belief.confidence, "best": belief.best,
-                        "answers": [list(a) for a in belief.answers[:3]], "distinct": belief.distinct, "oov": belief.oov,
+                        "answers": [list(a) for a in belief.answers[:5]], "distinct": belief.distinct, "oov": belief.oov,
                         "p_steal": None, "values": {}}
         self._goal = None
         self._context = {}
