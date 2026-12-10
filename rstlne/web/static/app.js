@@ -44,6 +44,7 @@ let rp = null;           // the replay: meta, groups of events, position, playin
 // The bot's read: each bot or hybrid move's read of the board, and each move by its number, for the chart's hover text
 let minds = [], reads = [], moveInfo = {}, mindQueued = false;  // the bots' reads, and the reader's read of each letter call
 let mindOn = null, mindTab = null, mindPick = {}, mindTall = {};  // the bot's read: seats shown, the card's seat, picked items, the card's tallest; a seek keeps them
+let mover = null;  // the seat that made the latest move, which Follow play shows
 let readsFetch = null;  // a replay's reads asked of the server: "loading", "done", or an error
 
 const short = (label) => String(label).split(" + ").map((p) => (p.includes("/") ? p.split("/").pop() : p)).join(" + ");
@@ -190,7 +191,7 @@ async function startGame() {
 function resetBoard() {
   table = null; prompt = null; thoughts = {}; lastShown = new Set(); over = false; roundList = null;
   thinkingSeat = null; bonusSpun = false; bonusRevealed = false; wheelSignature = "";
-  minds = []; reads = []; moveInfo = {};
+  minds = []; reads = []; moveInfo = {}; mover = null;
   pending.length = 0;
   $("#moves").innerHTML = ""; $("#thinking").innerHTML = ""; $("#mind").innerHTML = ""; $("#banner").hidden = true; $("#answer").hidden = true; $("#call").hidden = true;
   $("#source").hidden = true; $("#pace").hidden = true;
@@ -334,6 +335,8 @@ function handle(ev) {
       }
       prompt = null;
       thinkingSeat = null;
+      mover = ev.seat;
+      if (followPlay && (!mindOn || mindOn.has(mover))) { mindTab = mover; queueMind(); }  // its tab, as it plays
       renderControls();
       if (!replaying && LETTER_KINDS.has(ev.kind) && showCall(ev)) {  // every seat's letter, big; then a miss, or the tiles
         pending.unshift({ type: "called", move: ev });
@@ -630,6 +633,10 @@ function roundAnswer(round) {  // a replay's answer for the round, when its swit
 const DOCKED = matchMedia("(min-width: 1200px)");
 const WORK_SAVED = "rstlne.workopen";
 let workOpen = store.get(WORK_SAVED, false);  // the work under a formula: shut at first
+// Follow play: the card switches to each seat's tab as it moves, so when the turn passes, the last read of the seat
+// that lost it (often the miss that lost it) stays up until the next seat's first move. Off at first, remembered
+const FOLLOW_SAVED = "rstlne.followplay";
+let followPlay = store.get(FOLLOW_SAVED, false);
 const readKey = () => (DOCKED.matches ? "rstlne.readopen" : "rstlne.readdrawer");
 const readAvailable = () => !$("#game").hidden && seats.length > 0 && (mode === "replay" || !humans.length);
 const isReadOpen = () => store.get(readKey(), DOCKED.matches);
@@ -661,8 +668,9 @@ function renderMind() {
   const on = all.filter((s) => mindOn.has(s));
   if (!on.includes(mindTab)) mindTab = on.length ? on[0] : null;
   const charts = MIND_CHARTS.filter((c) => mindCharts.has(c.key)).map((c) => mindChart(c, round, on, latest, called)).join("");
-  const tabs = on.length > 1 ? `<div class="mind-tabs" role="tablist">${on.map((s) =>
-    `<button type="button" role="tab" class="mind-tab${s === mindTab ? " on" : ""}" aria-selected="${s === mindTab}" data-tab="${s}"><span class="dot s${s}"></span>Seat ${s + 1}</button>`).join("")}</div>` : "";
+  const follow = `<button type="button" class="tog follow${followPlay ? " on" : ""}" data-follow aria-pressed="${followPlay}" title="Switch to each seat's tab as it plays (F)">Follow play</button>`;
+  const tabs = on.length > 1 ? `<div class="mind-tabs"><div role="tablist">${on.map((s) =>
+    `<button type="button" role="tab" class="mind-tab${s === mindTab ? " on" : ""}" aria-selected="${s === mindTab}" data-tab="${s}"><span class="dot s${s}"></span>Seat ${s + 1}</button>`).join("")}</div>${follow}</div>` : "";
   const card = mindTab == null ? `<p class="mind-note mind-pick">Pick a seat to see its read.</p>`
     : isBot(mindTab) ? mindCard(latest[mindTab], mindTab, called[mindTab]) : readCard(called[mindTab], mindTab);
   const box = $("#mind");
@@ -684,6 +692,7 @@ function renderMind() {
     b.onclick = () => { const s = Number(b.dataset.toggle); if (!mindOn.delete(s)) { mindOn.add(s); mindTab = s; } renderMind(); };
   });
   box.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { mindTab = Number(b.dataset.tab); renderMind(); }; });
+  box.querySelectorAll("[data-follow]").forEach((b) => { b.onclick = () => toggleFollow(); });
   box.querySelectorAll("[data-pick]").forEach((b) => {
     b.onclick = () => { mindPick[b.dataset.seat] = { move: Number(b.dataset.move), key: b.dataset.pick }; renderMind(); };
   });
@@ -692,6 +701,13 @@ function renderMind() {
   });
 }
 window.addEventListener("resize", () => { mindTall = {}; queueMind(); });  // a new width, new heights
+
+function toggleFollow() {  // on, it goes straight to the seat that moved last
+  followPlay = !followPlay;
+  store.set(FOLLOW_SAVED, followPlay);
+  if (followPlay && mover !== null && (!mindOn || mindOn.has(mover))) mindTab = mover;
+  renderMind();
+}
 
 // A replay's log may not keep the reader's reads (an older log, or a game a human played): the server reads its
 // letter calls, a few seconds' work, and they join the replay's moves
@@ -1798,6 +1814,7 @@ function rulesHtml(r) {
       <li>In the bonus round, type your picks, then press <kbd>Enter</kbd> to reveal them.</li>
       <li>In a replay: <kbd>Space</kbd> plays or pauses, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> jump between stops, <kbd>Home</kbd> <kbd>End</kbd> jump to the start or the end.</li>
       <li><kbd>R</kbd> opens and closes the bot's read, when no human plays and in replays.</li>
+      <li><kbd>F</kbd> turns Follow play on and off while the bot's read is open: its card switches to each seat's tab as that seat plays.</li>
       <li><kbd>?</kbd> opens and closes this page.</li>
     </ul>`;
 }
@@ -1833,6 +1850,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest(TYPING)) return;
   if (e.key === "?") { e.preventDefault(); toggleRules(); return; }
   if ((e.key === "r" || e.key === "R") && readAvailable()) { e.preventDefault(); toggleRead(); return; }
+  if ((e.key === "f" || e.key === "F") && readAvailable() && isReadOpen()) { e.preventDefault(); toggleFollow(); return; }
   if (e.key === "Escape" && readAvailable() && isReadOpen() && !DOCKED.matches) { toggleRead(false); return; }
   if (mode === "replay" && rp && !$("#game").hidden) {
     const acts = e.shiftKey ? { ArrowRight: () => jump(1), ArrowLeft: () => jump(-1) }

@@ -348,7 +348,9 @@ button.mind-seat:hover { border-color: var(--ink2); }
   background: var(--stage-3); border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); font-size: 12.5px; line-height: 1.4; }
 .mind-tip span { color: var(--ink2); }
 .mind-card { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--edge); }
-.mind-tabs { display: flex; gap: 4px; margin-top: 26px; border-bottom: 1px solid var(--edge); }
+.mind-tabs { display: flex; gap: 4px; align-items: flex-end; margin-top: 26px; border-bottom: 1px solid var(--edge); }
+.mind-tabs [role="tablist"] { display: flex; gap: 4px; }
+.mind .tog.follow { margin: 0 0 6px auto; }
 .mind-tab { display: inline-flex; gap: 8px; align-items: center; margin-bottom: -1px; padding: 7px 14px; border: 1px solid transparent;
   border-bottom: none; border-radius: 10px 10px 0 0; background: none; color: var(--ink2); }
 .mind-tab:hover:not(.on) { color: var(--ink); background: none; border-color: transparent; }
