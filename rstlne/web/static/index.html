@@ -86,10 +86,6 @@
     <div class="transport" id="transport" hidden></div>
 
     <div class="panels">
-      <section class="panel" id="mind-panel" hidden>
-        <h2>The bot's read</h2>
-        <div class="mind" id="mind"></div>
-      </section>
       <section class="panel" id="moves-panel">
         <h2>Moves</h2>
         <div class="moves" id="moves"></div>
@@ -104,6 +100,13 @@
   <!-- The result -->
   <section id="over" class="over" hidden></section>
 </main>
+
+<!-- The bot's read: docked beside the page on a wide screen, a drawer over it on a narrow one -->
+<div class="side-dim" id="read-dim" hidden></div>
+<aside class="side" id="read-side" aria-label="The bot's read" hidden>
+  <div class="side-head"><h2>The bot's read</h2><button class="icon" id="read-close" aria-label="Close the bot's read" title="Close (R)">✕</button></div>
+  <div class="mind" id="mind"></div>
+</aside>
 
 <!-- How to play, open from the nav, the setup screen, or the ? key -->
 <dialog id="rules" class="rules" aria-labelledby="rules-title">

@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from rstlne.engine.puzzle import Puzzle
-from rstlne.engine.rules import apply, new_game
+from rstlne.engine.rules import apply, new_game, public_view
 from rstlne.engine.state import (
     Action,
     BonusPicks,
@@ -33,7 +33,8 @@ from rstlne.players.bot import versions
 from rstlne.players.bot.player import explain
 from rstlne.players.decision import decision_lines
 from rstlne.players.hybrid import ask_line
-from rstlne.web.session import Narrator, mind_of
+from rstlne.web.reads import LETTER_CALLS, Judge
+from rstlne.web.session import Narrator, mind_of, read_event
 
 
 def label_of(seat: dict) -> str:
@@ -115,6 +116,35 @@ def read_log(path: Path) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
+def steps(path: Path, rows: list[dict]):
+    """Each logged action applied again, checked against the log: its line number, its row, and the states before
+    and after it."""
+    header = rows[0]
+    if header.get("type") not in ("game", "header"):
+        raise ValueError(f"{Path(path).name} doesn't start with a game header")
+    state = game_of(header)
+    for n, row in enumerate(rows[1:], 2):
+        if row.get("type") != "action":
+            continue
+        before = state
+        try:
+            state = apply(state, action_of(row["action"]))
+        except Exception as err:
+            raise ValueError(f"{Path(path).name} doesn't replay: line {n} was refused ({err})") from None
+        logged, got = row["result"], state.last
+        landed = (logged.get("wedge") or {}).get("number"), (got.wedge.number if got.wedge else None)
+        if logged["outcome"] != got.outcome or (row["action"]["kind"] == "spin" and landed[0] != landed[1]):
+            raise ValueError(f"{Path(path).name} doesn't replay: line {n} logged {logged['outcome']}"
+                             f"{' on wedge ' + str(landed[0]) if landed[0] else ''}, the engine gives {got.outcome}"
+                             f"{' on wedge ' + str(landed[1]) if landed[1] else ''}")
+        yield n, row, before, state
+
+
+def is_call(row: dict, before: GameState) -> bool:
+    """A letter called or bought in a main round: the moves the reader's read judges (reads.py)."""
+    return row["action"]["kind"] in LETTER_CALLS and before.round is not None
+
+
 def replay(path: Path) -> dict:
     """A logged game as the page's events, with what the replay controls need to know about it."""
     rows = read_log(path)
@@ -134,29 +164,18 @@ def replay(path: Path) -> dict:
               for i, p in enumerate(header["puzzles"])]
     if header.get("bonus_puzzle"):
         rounds.append({"round": None, "category": header["bonus_puzzle"]["category"], "answer": header["bonus_puzzle"]["answer"]})
-    summary = None
-    for n, row in enumerate(rows[1:], 2):
-        if row.get("type") == "summary":
-            summary = row
-            continue
-        if row.get("type") != "action":
-            continue
-        before = state
-        try:
-            state = apply(state, action_of(row["action"]))
-        except Exception as err:
-            raise ValueError(f"{Path(path).name} doesn't replay: line {n} was refused ({err})") from None
-        logged, got = row["result"], state.last
-        landed = (logged.get("wedge") or {}).get("number"), (got.wedge.number if got.wedge else None)
-        if logged["outcome"] != got.outcome or (row["action"]["kind"] == "spin" and landed[0] != landed[1]):
-            raise ValueError(f"{Path(path).name} doesn't replay: line {n} logged {logged['outcome']}"
-                             f"{' on wedge ' + str(landed[0]) if landed[0] else ''}, the engine gives {got.outcome}"
-                             f"{' on wedge ' + str(landed[1]) if landed[1] else ''}")
+    summary = next((r for r in rows if r.get("type") == "summary"), None)
+    # the reader's read of a letter call is logged on the line after its action (web games from 9 December 2026 on)
+    logged_reads = {n - 1: {k: v for k, v in r.items() if k not in ("type", "seat", "move")}
+                    for n, r in enumerate(rows[1:], 2) if r.get("type") == "read"}
+    calls = 0
+    for n, row, before, state in steps(path, rows):
         raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
-        skipped = got.outcome == "forfeit" and bool(raw.get("skipped"))
+        skipped = state.last.outcome == "forfeit" and bool(raw.get("skipped"))
         seat = seats[row["seat"]]
+        calls += is_call(row, before)
         events += narrator.move(before, state, [] if skipped else thoughts_of(seat, raw), skipped=skipped,
-                                mind=None if skipped else mind_of(seat, raw))
+                                mind=None if skipped else mind_of(seat, raw), read=logged_reads.get(n))
     if summary is not None:
         usage = [{"model": labels[i], **u} for i, u in enumerate(summary.get("usage_by_seat") or []) if (u or {}).get("calls")]
         usage = [{"model": u["model"], "calls": u.get("calls", 0), "tokens": u.get("total_tokens", 0),
@@ -164,8 +183,23 @@ def replay(path: Path) -> dict:
         events.append(narrator.over(state, usage, str(path)))
     return {"meta": {"name": Path(path).name, "seed": header["seed"], "started": header.get("started"),
                      "seats": labels, "kinds": [s.get("kind") for s in seats], "moves": narrator.moves,
-                     "finished": summary is not None, "rounds": rounds},
+                     "finished": summary is not None, "rounds": rounds,
+                     "letter_calls": calls, "reads": len(logged_reads)},  # fewer reads than calls: GET .../reads
             "events": events}
+
+
+def reads_of(path: Path, judge: Judge) -> list[dict]:
+    """The reader's read of every letter call in a logged game, as a live game with no human seated logs them: for a
+    log from before 9 December 2026, or a game a human played."""
+    out, moves = [], 0
+    for _, row, before, state in steps(path, read_log(path)):
+        moves += 1
+        if is_call(row, before):
+            read = judge.call(public_view(before, row["seat"]), state.last)
+            out.append(read_event(before, row["seat"], moves, read))
+        if before.round:
+            judge.note(state.last, before.round.number)
+    return out
 
 
 def list_logs(folder: Path, limit: int = 300) -> list[dict]:

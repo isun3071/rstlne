@@ -22,8 +22,10 @@ from rstlne.cli import build_players, clients, log_path, parse_seats, pick_puzzl
 from rstlne.engine.puzzle import normalize
 from rstlne.engine.rules import new_game
 from rstlne.players.bot import versions
+from rstlne.players.bot.player import BotPlayer, make_reader
 from rstlne.players.hybrid import curves_for
-from rstlne.web.replay import list_logs, replay
+from rstlne.web.reads import Judge
+from rstlne.web.replay import list_logs, reads_of, replay
 from rstlne.web.session import WebGame, WebHuman
 
 STATIC = Path(__file__).parent / "static"
@@ -123,6 +125,21 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
     pause = config["cli"]["model_pause"] if pause is None else pause
     solve_pause = config["cli"]["solve_pause"] if solve_pause is None else solve_pause
     games: dict[str, WebGame] = {}
+    version = versions.current(config)  # the reader that reads every letter call is this bot version's
+    # one reader for every read that has no bot seat's to use, and the reads it made of replays' logs
+    reading = {"make": threading.Lock(), "lock": threading.Lock(), "reader": None, "cache": {}}
+
+    def shared_reader():
+        with reading["make"]:
+            if reading["reader"] is None:
+                reading["reader"] = make_reader(versions.knobs(version), version)
+            return reading["reader"]
+
+    def judge_for(players) -> Judge:
+        """A game's judge reads with a bot seat's reader when one plays this version, on the game's own thread, or with
+        the shared one: a reader keeps nothing between reads, and each copy of the word data takes a second to load."""
+        reader = next((p.reader for p in players if isinstance(p, BotPlayer) and p.version == version), None)
+        return Judge(reader or shared_reader(), version)
 
     app = FastAPI(title="rstlne", docs_url=None, redoc_url=None)
     app.state.idle_seconds = float(config.get("web", {}).get("idle_minutes", 5)) * 60
@@ -187,6 +204,8 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
         try:
             client, decisions = clients(kinds, None, None)
             players = build_players(seats, rules, spec, config, client, decisions, path.stem)
+            # with nobody at the table, the reader reads every letter call, a model's as well as a bot's
+            judge = None if "human" in kinds else judge_for(players)
         except ValueError as err:
             path.unlink(missing_ok=True)
             raise HTTPException(400, str(err)) from None
@@ -196,7 +215,7 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
         game_sources = {"rounds": [sources.get((p.answer, False)) for p in main], "bonus": sources.get((bonus.answer, True))}
         game = WebGame(new_game(seed, rules, spec, main, bonus), players, path, pause=pause, solve_pause=solve_pause,
                        sources=game_sources if any(game_sources["rounds"]) or game_sources["bonus"] else None,
-                       verbose=verbose)
+                       verbose=verbose, judge=judge)
         game_id = uuid.uuid4().hex[:12]
         games[game_id] = game
         game.start()
@@ -224,6 +243,24 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
             return replay(log_file(name))
         except ValueError as err:
             raise HTTPException(422, str(err)) from None
+
+    @app.get("/api/logs/{name}/reads")
+    def log_reads(name: str) -> dict:
+        """The reader's read of every letter call in a log that doesn't keep them: an older log, or a game a human
+        played. One game's reads take a few seconds; they're kept for the latest few logs."""
+        if not replays:
+            raise HTTPException(404, "replays are off")
+        path = log_file(name)
+        key = (path.name, path.stat().st_mtime_ns)
+        reader = shared_reader()
+        with reading["lock"]:
+            if key not in reading["cache"]:
+                try:
+                    got = reads_of(path, Judge(reader, version))
+                except ValueError as err:
+                    raise HTTPException(422, str(err)) from None
+                reading["cache"] = {**dict(list(reading["cache"].items())[-7:]), key: got}
+            return {"reads": reading["cache"][key]}
 
     @app.delete("/api/games/{game_id}")
     def close(game_id: str) -> dict:

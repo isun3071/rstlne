@@ -119,13 +119,17 @@ def letter_worth(s, letter: str, bank: float, money: float, *, miss_keeps: bool 
 
 
 def odds_work(s, letter: str) -> dict:
+    return letter_odds(s.belief, s.view.board, letter)
+
+
+def letter_odds(belief, board: str, letter: str) -> dict:
     """A letter's odds from the reader's sampled answers: its top answers' shares and copies in the hidden squares,
     and the share the rest of its samples (other answers, and answers with an unknown word) add."""
-    stats = s.belief.stats(letter)
-    text = board_text(s.view.board)
+    stats = belief.stats(letter)
+    text = board_text(board)
     hidden = [i for i, ch in enumerate(text) if ch == "_"]
     answers = []
-    for answer, share in s.belief.answers[:5]:
+    for answer, share in belief.answers[:5]:
         copies = sum(answer[i] == letter for i in hidden) if len(answer) == len(text) else 0
         answers.append([answer, share, copies])
     from_top = sum(share for _, share, copies in answers if copies)

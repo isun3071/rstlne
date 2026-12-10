@@ -15,7 +15,7 @@ from pathlib import Path
 
 from rstlne.engine.bonus import before_bonus
 from rstlne.engine.puzzle import LETTERS, board
-from rstlne.engine.rules import public_view
+from rstlne.engine.rules import legal_actions, public_view
 from rstlne.engine.state import Action, BonusSolve, Forfeit, GameState, IllegalAction, Phase, PublicView
 from rstlne.engine.wheel import Wedge
 from rstlne.live import board_rows, missed_money
@@ -29,6 +29,7 @@ from rstlne.players.hybrid import ask_line
 from rstlne.players.human_cli import parse_command, prompt
 from rstlne.players.llm import LLMPlayer
 from rstlne.runner import GameLog, play_game
+from rstlne.web.reads import Judge
 
 _STOP = object()
 
@@ -81,6 +82,12 @@ def mind_of(seat: dict, raw: dict | None) -> dict | None:
     }
 
 
+def read_event(before: GameState, seat: int, move: int, read: dict) -> dict:
+    """The page's event for the reader's read of a move, a letter call on the board in `before` (reads.py)."""
+    return {"type": "read", "seat": seat, "move": move, "round": before.round.number,
+            "shown": share_revealed(public_view(before, seat).board), **read}
+
+
 class Narrator:
     """Turns a game's states into the page's events, for a viewer's seat or, with none, for a spectator."""
 
@@ -117,9 +124,9 @@ class Narrator:
         return []
 
     def move(self, before: GameState, state: GameState, thoughts: Sequence[str] = (), hold: float = 0,
-             skipped: bool = False, mind: dict | None = None) -> list[dict]:
-        """The events for one applied action: the move, any thinking and a bot's read (mind_of), a solved board,
-        the next round, the table."""
+             skipped: bool = False, mind: dict | None = None, read: dict | None = None) -> list[dict]:
+        """The events for one applied action: the move, any thinking, a bot's read (mind_of) and the reader's read of a
+        letter call (reads.py), a solved board, the next round, the table."""
         result = state.last
         self.moves += 1
         text = describe(result, self.viewer, self.names)
@@ -138,6 +145,8 @@ class Narrator:
             events.append({"type": "mind", "seat": result.seat, "move": self.moves,
                            "round": before.round.number if before.round else None,
                            "shown": share_revealed(public_view(before, result.seat).board), **mind})
+        if self.thoughts and read:
+            events.append(self.read(before, result.seat, read))
         puzzle = before.round.puzzle if before.round else None
         source = self._source(before)
         if result.outcome == "solved" and puzzle:
@@ -153,6 +162,9 @@ class Narrator:
         if "round_over" in result.events and state.phase is not Phase.GAME_OVER:
             events += self.banner(state)
         return events + self.table(state)
+
+    def read(self, before: GameState, seat: int, read: dict) -> dict:
+        return read_event(before, seat, self.moves, read)
 
     def _source(self, state: GameState) -> dict | None:
         if state.round:
@@ -247,12 +259,20 @@ def usage_of(players: Sequence[Player]) -> list[dict]:
             for m, u in pairs]
 
 
+def might_call(state: GameState) -> bool:
+    """Whether the next move might call a letter: after a spin, on Free Play or the Wild Card's consonant, or when a
+    vowel is for sale."""
+    legal = legal_actions(state)
+    return any(kind in legal for kind in ("call_consonant", "buy_vowel", "call_letter"))
+
+
 class WebGame:
     """One game on its own thread. Events go to every subscriber, and a late subscriber gets the history first."""
 
     def __init__(self, state: GameState, players: Sequence[Player], log_path: Path, *, pause: float,
                  solve_pause: float, sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.monotonic, sources: dict | None = None, verbose: bool = False):
+                 clock: Callable[[], float] = time.monotonic, sources: dict | None = None, verbose: bool = False,
+                 judge: Judge | None = None):
         self.state = state
         self.verbose = verbose  # the bot's working in its thoughts, as --verbose in the CLI
         self.players = players
@@ -261,6 +281,8 @@ class WebGame:
         self.solve_pause = solve_pause
         self.sleep = sleep
         self.humans = [i for i, p in enumerate(players) if isinstance(p, WebHuman)]
+        self.judge = None if self.humans else judge  # the reader's read of each letter call: it would give the board away
+        self._log: GameLog | None = None
         self.viewer = self.humans[0] if len(self.humans) == 1 else None  # "You" only when one human plays
         names = [p.name if isinstance(p, WebHuman) else None for p in players]
         labels = ["You" if i == self.viewer and not names[i] else p.label() for i, p in enumerate(players)]
@@ -379,6 +401,7 @@ class WebGame:
         self._beat(state)
         try:
             with GameLog(self.log_path, state, self.players, {"puzzle_sources": self.sources} if self.sources else None) as log:
+                self._log = log
                 final = play_game(state, self.players, log, on_result=self._result)
         except GameStopped:
             return
@@ -397,7 +420,14 @@ class WebGame:
         skipped = state.last.outcome == "forfeit" and bool(raw.get("skipped"))
         thoughts = [] if skipped else player.thoughts(verbose=self.verbose)
         mind = None if skipped else mind_of(player.describe(), raw)
-        for event in self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind):
+        read = None
+        if self.judge and before.round:
+            read = self.judge.call(public_view(before, state.last.seat), state.last)
+            self.judge.note(state.last, before.round.number)
+        events = self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind, read=read)
+        if read and self._log:  # after its action's line, so a replay gives it back
+            self._log.record("read", seat=state.last.seat, move=self.narrator.moves, **read)
+        for event in events:
             self.emit(event)
             if event["type"] == "solved" and hold:
                 self.sleep(hold)
@@ -408,5 +438,10 @@ class WebGame:
         if state.phase is Phase.GAME_OVER or isinstance(self.players[state.seat], WebHuman):
             return
         self.emit({"type": "thinking", "seat": state.seat})
-        if self.pause:
-            self.sleep(self.pause)
+        wait = self.pause
+        if self.judge and state.round and might_call(state):  # read the board during the beat, so the call's read is ready
+            start = self.clock()
+            self.judge.read(public_view(state, state.seat))
+            wait = max(0.0, wait - (self.clock() - start))
+        if wait:
+            self.sleep(wait)

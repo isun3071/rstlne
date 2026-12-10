@@ -133,6 +133,11 @@ class GameLog:
             **({} if timing is None else {"solve_timing": timing}),
         )
 
+    def record(self, kind: str, **fields) -> None:
+        """A line of another kind, such as the web page's reads of letter calls. Readers of the log skip kinds they
+        don't know."""
+        self._write(type=kind, **fields)
+
     def invalid(self, before: GameState, player: Player, error: IllegalAction | InvalidResponse) -> None:
         seat, call = before.seat, player.last_call
         category = CATEGORIES.get(error.code, error.code)
