@@ -91,6 +91,15 @@ def test_a_vowel_is_judged_against_the_open_vowels(rules, wheel_spec):
     assert out["vowel"] and out["open"] == 4 and out["rank"] == 2 and out["best"][0] == "A" and out["rule"][0] == "A"
 
 
+def test_a_letter_called_again_is_a_repeat_not_a_rank_among_the_open_letters(rules, wheel_spec):
+    view = board_view(rules, wheel_spec, "RSTLNE")  # a model or a human may call N again; a bot never does
+    belief = Belief(letters={"C": LetterStats(0.8, 1.0, 1.0), "K": LetterStats(0.5, 1.0, 1.0)}, answers=(), oov=1.0)
+    out = judged(belief, view, "N", found=0)
+    assert out["repeat"] and out["rank"] is None and out["p"] == 0 and out["found"] == 0
+    assert out["open"] == 16 and "N" not in [o[0] for o in out["odds"]] and out["best"][0] == "C"
+    assert not judged(belief, view, "K", found=1)["repeat"]
+
+
 def test_a_wrong_solve_rules_its_answer_out_for_the_rest_of_the_round(rules, wheel_spec):
     reader = Counting()
     judge = Judge(reader, 6)

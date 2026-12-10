@@ -25,7 +25,7 @@ def judged(belief: Belief, view: PublicView, letter: str, found: int,
            acts_on: Callable[[float], float] = lambda c: c) -> dict:
     """One call on the board in `view`, the board before it: the letter's odds and rank among the open letters of its
     kind (likeliest first, ties in frequency order), the best of them, the frequency order's pick, what it found, and
-    the reader's answers."""
+    the reader's answers. A letter called before is a repeat, with no rank."""
     vowel = letter in VOWEL_ORDER
     order = VOWEL_ORDER if vowel else CONSONANT_ORDER
     used = set(view.used_letters)
@@ -33,9 +33,11 @@ def judged(belief: Belief, view: PublicView, letter: str, found: int,
     odds.sort(key=lambda o: -o[1])  # stable: ties keep frequency order
     stats = belief.stats(letter)
     rule = next(o for o in odds if o[0] == next(c for c in order if c not in used))
+    repeat = letter in used  # called before this round: a model's or a human's slip, never open, never ranked
     return {
-        "letter": letter, "vowel": vowel, "p": stats.p_hit, "count": stats.count, "found": found,
-        "rank": 1 + sum(o[1] > stats.p_hit for o in odds), "open": len(odds), "top": stats.p_hit >= odds[0][1] - TOP,
+        "letter": letter, "vowel": vowel, "p": stats.p_hit, "count": stats.count, "found": found, "repeat": repeat,
+        "rank": None if repeat else 1 + sum(o[1] > stats.p_hit for o in odds), "open": len(odds),
+        "top": not repeat and stats.p_hit >= odds[0][1] - TOP,
         "best": odds[0], "rule": rule, "odds": odds, "breakdown": letter_odds(belief, view.board, letter),
         "confidence": acts_on(belief.confidence), "raw": belief.confidence, "best_answer": belief.best,
         "answers": [list(a) for a in belief.answers[:5]], "distinct": belief.distinct, "oov": belief.oov,

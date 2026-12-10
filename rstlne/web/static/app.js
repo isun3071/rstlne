@@ -711,7 +711,7 @@ function mindSeats(all, latest, called) {
   const rows = all.map((s) => {
     const m = latest[s], r = called[s];
     const now = isBot(s) ? (!m ? "no move yet this round" : m.best ? `${pct(m.confidence)} sure · ${escapeHtml(m.best)}` : "no answer in sight")
-      : r ? `called ${r.letter}: ${pct(r.p)} to hit, ${ordinal(r.rank)} of ${r.open}` : readsNote() || "no letter called yet this round";
+      : r ? `called ${r.letter}: ${r.repeat ? "already called" : `${pct(r.p)} to hit, ${standing(r)}`}` : readsNote() || "no letter called yet this round";
     return `<button type="button" class="mind-seat${mindOn.has(s) ? " on" : ""}" data-toggle="${s}" aria-pressed="${mindOn.has(s)}" title="${seatTitle(s)}"><span class="dot s${s}"></span><b>${seatTitle(s)}</b><small>${now}</small></button>`;
   }).join("");
   return `<div class="mind-seats"><h3>Seats shown</h3><div class="mind-seat-row">${rows}</div></div>`;
@@ -737,11 +737,12 @@ const MIND_CHARTS = [
   { key: "shown", title: "Board showing", y: (p) => p.shown, tip: (p) => `${pct(p.shown)} of the board showing` },
   { key: "oov", title: "Outside its word lists", note: "share of its answers", y: (p) => p.oov, tip: (p) => `${pct(p.oov)} of its answers outside its word lists` },
   { key: "calls", title: "Letter calls", note: "the reader's odds; ○ the best open letter", reads: true, y: (r) => r.p,
-    tip: (r) => `${r.letter}: ${pct(r.p)} to hit, ${ordinal(r.rank)} of ${r.open}${r.rank > 1 ? `; the best, ${r.best[0]}, ${pct(r.best[1])}` : ""}; ${found(r)}` },
+    tip: (r) => `${r.letter}: ${r.repeat ? "already called" : `${pct(r.p)} to hit, ${standing(r)}`}${r.rank === 1 ? "" : `; the best, ${r.best[0]}, ${pct(r.best[1])}`}${r.repeat ? "" : `; ${found(r)}`}` },
 ];
 let mindCharts = new Set(store.get(CHARTS_SAVED, ["confidence", "calls"]).flatMap((k) => (k === "worth" ? ["dollars", "win"] : [k])));
 if (!store.get("rstlne.callsadded", false)) { mindCharts.add("calls"); store.set("rstlne.callsadded", true); }  // new on 9 December 2026: on once
-const found = (r) => (r.found ? `found ${r.found}` : "not there");
+const found = (r) => (r.repeat ? "called before" : r.found ? `found ${r.found}` : "not there");
+const standing = (r) => (r.repeat ? "already called" : `${ordinal(r.rank)} of ${r.open}`);
 
 function chosen(p) {  // what it chose at this move and its worth: the known answer's plan, a move, or its letter
   if (p.planner && p.planner_values[p.planner] != null) {
@@ -791,12 +792,13 @@ function mindChart(def, round, on, latest, called) {
   for (const [s, list] of Object.entries(bySeat)) {
     if (list.length > 1) svg += `<polyline class="line s${s}" points="${list.map((p) => `${X(p.move)},${Y(def.y(p))}`).join(" ")}"/>`;
   }
-  if (def.reads) {  // the best open letter's odds, a ring above the call when the call wasn't the best
-    svg += pts.filter((r) => r.best[1] - r.p >= 0.005).map((r) => `<line class="gap" x1="${X(r.move)}" x2="${X(r.move)}" y1="${Y(r.p)}" y2="${Y(r.best[1])}"/>
-      <circle class="best s${r.seat}" cx="${X(r.move)}" cy="${Y(r.best[1])}" r="3.5"/>`).join("");
-  }
+  // the best open letter's odds: a ring, over the dot, when the call wasn't a top pick (within 2 points of the best,
+  // as in the letter study) or was a letter called before
+  const missed = def.reads ? pts.filter((r) => r.top === false || r.repeat) : [];
+  svg += missed.map((r) => `<line class="gap" x1="${X(r.move)}" x2="${X(r.move)}" y1="${Y(r.p)}" y2="${Y(r.best[1])}"/>`).join("");
   const now = new Set(on.map((s) => (def.reads ? called : latest)[s]));
   svg += pts.map((p) => `<circle class="pt s${p.seat}${now.has(p) ? " now" : ""}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="${now.has(p) ? 5.5 : 4}"/>`).join("");
+  svg += missed.map((r) => `<circle class="best s${r.seat}" cx="${X(r.move)}" cy="${Y(r.best[1])}" r="3.5"/>`).join("");
   svg += pts.map((p) => `<circle class="hit" data-i="${src.indexOf(p)}" cx="${X(p.move)}" cy="${Y(def.y(p))}" r="10"/>`).join("");
   // which one it plays for this round, from its reads (a strategy can play every round for either)
   const plays = all.length ? (all.some(isWin) ? "win" : "dollars") : null;
@@ -871,7 +873,7 @@ function mindCard(m, seat, r) {
   const odds = ["Odds", []];
   if (m && m.p_steal != null) odds[1].push({ key: "steal", name: "Opponent solves first", value: pct(m.p_steal) });
   if (m && m.work && m.work.goal) odds[1].push({ key: "goal", name: "Taking the round", value: `${worth(m.work.goal.chance, true)} to win` });
-  const call = ["Reader", r ? [{ key: "call", name: `${r.letter} ${pct(r.p)}`, value: `${ordinal(r.rank)} of ${r.open}`, title: `move ${r.move}: ${found(r)}` }] : []];
+  const call = ["Reader", r ? [{ key: "call", name: r.repeat ? r.letter : `${r.letter} ${pct(r.p)}`, value: standing(r), title: `move ${r.move}: ${found(r)}` }] : []];
   const rows = [moves, letters, odds, call];
 
   const keys = rows.flatMap(([, cs]) => cs.map((c) => c.key));
@@ -900,7 +902,7 @@ function readCard(r, seat) {
   return `<article class="mind-card" data-seat="${seat}">
     <div class="mind-head"><span class="dot s${seat}"></span><b>${seatTitle(seat)}</b>
       <span>${r ? `move ${r.move} · ${pct(r.shown)} of the board showing · ${by}` : "no letter called yet this round"}</span></div>
-    <div class="mind-body">${mindAnswers(r, r ? roundAnswer(r.round) : null, "The reader's top answers", "No letter called yet this round")}
+    <div class="mind-body">${mindAnswers(r, r ? roundAnswer(r.round) : null, "The reader's top answers before the call", "No letter called yet this round")}
       <div class="mind-side">${r ? callWork(r) : `<div class="work"><p class="mind-note">${waiting}</p></div>`}</div></div></article>`;
 }
 
@@ -945,14 +947,17 @@ function callWork(r, earlier = false) {
   const kind = r.vowel ? "vowel" : "consonant";
   const verb = (moveInfo[r.move] || {}).kind === "buy_vowel" ? "Bought" : "Called";
   const tied = r.odds.filter(([, p]) => Math.abs(p - r.p) < 1e-9).length > 1 ? ", tied" : "";
-  const rank = r.rank === 1 ? `the best of ${r.open} open ${kind}s${tied}`
-    : `${ordinal(r.rank)} of ${r.open} open ${kind}s${tied}; the best, ${r.best[0]}, hits ${pct(r.best[1])} with ${copies(r.best[2])} copies`;
+  const best = `the best, ${r.best[0]}, hits ${pct(r.best[1])} with ${copies(r.best[2])} copies`;
+  const rank = r.repeat ? `${r.letter} was called before this round, so it wasn't open; of the ${r.open} open ${kind}s, ${best}`
+    : r.rank === 1 ? `the best of ${r.open} open ${kind}s${tied}`
+    : `${ordinal(r.rank)} of ${r.open} open ${kind}s${tied}; ${best}`;
   const order = r.rule[0] === r.letter ? `English frequency order calls ${r.letter} next too`
     : `English frequency order calls ${r.rule[0]} next: ${pct(r.rule[1])} to hit`;
   const strip = `<div class="strip">${r.odds.map(([k, p]) =>
     `<span class="${[k === r.letter ? "called" : "", k === r.best[0] ? "best" : ""].join(" ").trim()}">${k}<b>${pct(p)}</b></span>`).join("")}</div>`;
-  return workBox(`${verb} ${r.letter}${earlier ? ` at move ${r.move}` : ""}`, `${pct(r.p)} to hit, ${ordinal(r.rank)} of ${r.open}: <b>${found(r)}</b>`, [
-    ["Rank", rank], ["Order", order], ["Open", strip], ["Odds", oddsHtml(r.letter, r.breakdown)],
+  const eq = r.repeat ? `<b>already called</b>` : `${pct(r.p)} to hit, ${standing(r)}: <b>${found(r)}</b>`;
+  return workBox(`${verb} ${r.letter}${earlier ? ` at move ${r.move}` : ""}`, eq, [
+    ["Rank", rank], ["Order", order], ["Open", strip], ...(r.repeat ? [] : [["Odds", oddsHtml(r.letter, r.breakdown)]]),
   ]);
 }
 
