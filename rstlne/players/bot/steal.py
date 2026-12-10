@@ -41,6 +41,7 @@ class Steal:
         self.expected = [0.0] * SEATS
         self.llm_log = [0.0] * SEATS  # from version 4: log odds that each seat plays like an LLM rather than a bot
         self._turn: list | None = None  # from version 6: the opponent turn under way: seat, first board, solved
+        self.seen: list[dict] = []  # from version 4: each choice that moved how LLM-like a seat reads, for the web page
 
     def prior(self, share: float, confidence: float) -> float:
         w0, w1, w2 = self.knobs.steal_prior
@@ -102,7 +103,10 @@ class Steal:
             # how likely this choice is from an LLM (the shared prior) against from a bot (version 4's bot curve)
             q_llm, q_bot = logistic(self.knobs.steal_prior, share, confidence), logistic(self.knobs.steal_bot, share, confidence)
             ratio = q_llm / q_bot if solved else (1 - q_llm) / (1 - q_bot)
+            before = self.llm_share(seat)
             self.llm_log[seat] = max(-LLM_LOG_LIMIT, min(LLM_LOG_LIMIT, self.llm_log[seat] + math.log(ratio)))
+            self.seen.append({"seat": seat, "share": share, "confidence": confidence, "solved": bool(solved),
+                              "q_llm": q_llm, "q_bot": q_bot, "before": before, "after": self.llm_share(seat)})
 
     def turn_over(self) -> None:
         """From version 6: the opponent turn under way ended. It counts once: the chance it began with, and its solve."""

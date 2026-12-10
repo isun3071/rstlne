@@ -45,6 +45,7 @@ let rp = null;           // the replay: meta, groups of events, position, playin
 let minds = [], reads = [], moveInfo = {}, mindQueued = false;  // the bots' reads, and the reader's read of each letter call
 let mindOn = null, mindTab = null, mindPick = {}, mindTall = {};  // the bot's read: seats shown, the card's seat, picked items, the card's tallest; a seek keeps them
 let mover = null;  // the seat that made the latest move, which Follow play shows
+let opponents = [], oppSel = {};  // each bot's read of its opponents' choices; the choice picked in its charts, by "observer:seat"
 let readsFetch = null;  // a replay's reads asked of the server: "loading", "done", or an error
 
 const short = (label) => String(label).split(" + ").map((p) => (p.includes("/") ? p.split("/").pop() : p)).join(" + ");
@@ -191,7 +192,7 @@ async function startGame() {
 function resetBoard() {
   table = null; prompt = null; thoughts = {}; lastShown = new Set(); over = false; roundList = null;
   thinkingSeat = null; bonusSpun = false; bonusRevealed = false; wheelSignature = "";
-  minds = []; reads = []; moveInfo = {}; mover = null;
+  minds = []; reads = []; moveInfo = {}; mover = null; opponents = [];
   pending.length = 0;
   $("#moves").innerHTML = ""; $("#thinking").innerHTML = ""; $("#mind").innerHTML = ""; $("#banner").hidden = true; $("#answer").hidden = true; $("#call").hidden = true;
   $("#source").hidden = true; $("#pace").hidden = true;
@@ -208,7 +209,7 @@ function connect(id, fresh = false) {
   leave();
   mode = "play";
   gameId = id;
-  mindOn = null; mindTab = null; mindPick = {}; mindTall = {}; readsFetch = null;
+  mindOn = null; mindTab = null; mindPick = {}; mindTall = {}; readsFetch = null; oppSel = {};
   resetBoard();
   $("#controls").hidden = false; $("#transport").hidden = true;
   replaying = !fresh;  // a game just started here plays from its first event; a reconnect catches up at once
@@ -424,6 +425,10 @@ function handle(ev) {
       break;
     case "read":
       reads.push(ev);
+      queueMind();
+      break;
+    case "opponent":
+      opponents.push(ev);
       queueMind();
       break;
     case "solved":
@@ -680,7 +685,9 @@ function renderMind() {
     mindTall.card = Math.max(mindTall.card || 0, c.offsetHeight);
     c.style.minHeight = `${mindTall.card}px`;
   });
-  box.querySelectorAll(".mind-chart").forEach(wireChart);
+  box.querySelectorAll("figure.mind-chart[data-chart]").forEach(wireChart);
+  box.querySelectorAll("figure.work-chart[data-opp]").forEach(wireOpponent);
+  box.querySelectorAll("figure.work-chart[data-trust]").forEach(wireTrust);
   box.querySelectorAll("[data-chart]:not(figure)").forEach((b) => {
     b.onclick = () => {
       if (!mindCharts.delete(b.dataset.chart)) mindCharts.add(b.dataset.chart);
@@ -694,7 +701,11 @@ function renderMind() {
   box.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { mindTab = Number(b.dataset.tab); renderMind(); }; });
   box.querySelectorAll("[data-follow]").forEach((b) => { b.onclick = () => toggleFollow(); });
   box.querySelectorAll("[data-pick]").forEach((b) => {
-    b.onclick = () => { mindPick[b.dataset.seat] = { move: Number(b.dataset.move), key: b.dataset.pick }; renderMind(); };
+    b.onclick = () => {  // a pick may open charts: the card takes its new height, then holds it as the reads change
+      mindPick[b.dataset.seat] = { move: Number(b.dataset.move), key: b.dataset.pick };
+      mindTall = {};
+      renderMind();
+    };
   });
   box.querySelectorAll("[data-work]").forEach((b) => {
     b.onclick = () => { workOpen = !workOpen; store.set(WORK_SAVED, workOpen); mindTall = {}; renderMind(); };
@@ -719,8 +730,12 @@ async function fetchReads(name) {
     const data = await r.json();
     if (!rp || rp.meta.name !== name) return;
     if (!r.ok) throw new Error(data.detail || r.statusText);
-    for (const ev of data.reads) if (rp.groups[ev.move]) rp.groups[ev.move].push(ev);
-    reads = reads.concat(data.reads.filter((ev) => ev.move <= rp.pos)).sort((a, b) => a.move - b.move);
+    const missing = [...(rp.meta.letter_calls > rp.meta.reads ? data.reads : []),  // only what the log doesn't keep
+                     ...(!rp.meta.opponents_logged ? data.opponents || [] : [])];
+    for (const ev of missing) if (rp.groups[ev.move]) rp.groups[ev.move].push(ev);
+    const here = (ev) => ev.move <= rp.pos;
+    reads = reads.concat(missing.filter((ev) => ev.type === "read" && here(ev))).sort((a, b) => a.move - b.move);
+    opponents = opponents.concat(missing.filter((ev) => ev.type === "opponent" && here(ev))).sort((a, b) => a.move - b.move);
     readsFetch = "done";
   } catch (err) {
     if (!rp || rp.meta.name !== name) return;
@@ -729,7 +744,7 @@ async function fetchReads(name) {
   queueMind();
 }
 const readsNote = () => (mode !== "replay" || !readsFetch || readsFetch === "done" ? ""
-  : readsFetch === "loading" ? "The reader is reading this game's letter calls…" : `The reader couldn't read this log: ${escapeHtml(readsFetch)}`);
+  : readsFetch === "loading" ? "The reader is reading this game's moves…" : `The reader couldn't read this log: ${escapeHtml(readsFetch)}`);
 
 // The seats, each one a toggle: a bot's line gives its best answer as it last moved, any other seat's its last call
 function mindSeats(all, latest, called) {
@@ -835,6 +850,15 @@ function mindChart(def, round, on, latest, called) {
     <div class="mind-tip" hidden></div></figure>`;
 }
 
+function placeTip(fig, tip, c, html) {  // over the point, inside the figure
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const box = fig.getBoundingClientRect(), at = c.getBoundingClientRect();
+  const left = at.left - box.left + at.width / 2;
+  tip.style.left = `${Math.min(Math.max(left - 110, 0), box.width - 220)}px`;
+  tip.style.top = `${at.top - box.top - tip.offsetHeight - 4}px`;
+}
+
 function wireChart(fig) {
   const def = MIND_CHARTS.find((c) => c.key === fig.dataset.chart);
   const tip = fig.querySelector(".mind-tip");
@@ -842,12 +866,7 @@ function wireChart(fig) {
     const p = (def.reads ? reads : minds)[Number(c.dataset.i)];
     c.onmouseenter = () => {
       const mv = moveInfo[p.move];
-      tip.innerHTML = `<b>Move ${p.move} · Seat ${p.seat + 1}</b><br>${def.tip(p)}` + (mv ? `<br><span>${escapeHtml(mv.text)}</span>` : "");
-      tip.hidden = false;
-      const box = fig.getBoundingClientRect(), at = c.getBoundingClientRect();
-      const left = at.left - box.left + at.width / 2;
-      tip.style.left = `${Math.min(Math.max(left - 110, 0), box.width - 220)}px`;
-      tip.style.top = `${at.top - box.top - tip.offsetHeight - 4}px`;
+      placeTip(fig, tip, c, `<b>Move ${p.move} · Seat ${p.seat + 1}</b><br>${def.tip(p)}` + (mv ? `<br><span>${escapeHtml(mv.text)}</span>` : ""));
     };
     c.onmouseleave = () => { tip.hidden = true; };
     if (mode === "replay") { c.style.cursor = "pointer"; c.onclick = () => seek(p.move); }
@@ -900,18 +919,29 @@ function mindCard(m, seat, r) {
   if (m && m.work && m.work.goal) odds[1].push({ key: "goal", name: "Taking the round", value: `${worth(m.work.goal.chance, true)} to win` });
   const hybrid = seats[seat] && seats[seat].kind === "hybrid";  // its own odds mix in its model's answer; the reader's don't
   const call = [hybrid ? "Reader alone" : "Reader", r ? [{ key: "call", name: r.repeat ? r.letter : `${r.letter} ${pct(r.p)}`, value: standing(r), title: `move ${r.move}: ${found(r)}` }] : []];
-  const rows = [moves, letters, odds, call];
+  const others = seats.map((_, i) => i).filter((i) => i !== seat && opponents.some((e) => e.observer === seat && e.seat === i));
+  const opp = ["Opponents", others.map((i) => {
+    const trail = opponents.filter((e) => e.observer === seat && e.seat === i);
+    return { key: `opp:${i}`, name: `Seat ${i + 1}`, value: `${pct(trail[trail.length - 1].after)} LLM-like`,
+             title: `from ${trail.length} choice${trail.length === 1 ? "" : "s"} it could have solved on` };
+  })];
+  const asked = hybrid && m ? latestAsk(seat, m.round) : null;
+  const ask = ["Its model", asked ? [{ key: "ask", name: modelOf(seat), value: (ASKED[asked.asked.status] || (() => asked.asked.status))(asked.asked),
+                                       title: asked.asked.answer ? `move ${asked.move}: ${asked.asked.answer}` : `move ${asked.move}` }] : []];
+  const rows = [moves, letters, odds, opp, ...(hybrid ? [ask] : []), call];
+  const none = ["—", "no letter this move", "—", "no choice of theirs to read yet", ...(hybrid ? ["not asked this round"] : []), "no letter called yet this round"];
 
   const keys = rows.flatMap(([, cs]) => cs.map((c) => c.key));
   const saved = mindPick[seat];
-  const holds = m && saved && keys.includes(saved.key) && (saved.move === m.move || ["steal", "goal", "call"].includes(saved.key));
-  const key = !m ? null : holds ? saved.key : turn === m && chosen ? chosen : ranked.length ? `letter:${ranked[0][0]}` : keys[0];
-  const none = ["—", "no letter this move", "—", "no letter called yet this round"];
+  const lasting = (k) => ["steal", "goal", "call", "ask"].includes(k) || k.startsWith("opp:");  // they hold until another pick
+  const holds = saved && keys.includes(saved.key) && ((m && saved.move === m.move) || lasting(saved.key));
+  const own = (k) => k.startsWith("opp:");  // how it reads an opponent, whether or not it has moved this round
+  const key = holds && (m || own(saved.key)) ? saved.key : !m ? null : turn === m && chosen ? chosen : ranked.length ? `letter:${ranked[0][0]}` : keys[0];
   const chips = rows.map(([title, cs], r) => `<h3>${escapeHtml(title)}</h3><div class="chips">${cs.length ? cs.map((c) =>
     `<button type="button" class="opt${c.on ? " on" : ""}${c.key === key ? " sel" : ""}" data-seat="${seat}" data-move="${m ? m.move : 0}" data-pick="${escapeHtml(c.key)}"${c.title ? ` title="${escapeHtml(c.title)}"` : ""}>${escapeHtml(c.name)} <b>${c.value}</b></button>`).join("")
     : `<span class="none">${none[r]}</span>`}</div>`).join("");
   const blank = (note) => `<div class="work"><p class="mind-note">${note}</p></div>`;
-  const work = !m ? blank("No move yet this round.") : (key && showWork(key, m, turn, r))
+  const work = key && own(key) ? opponentWork(seat, Number(key.slice(4))) : !m ? blank("No move yet this round.") : (key && showWork(key, m, turn, r))
     || blank(m.round ? "This move weighed nothing." : "In the bonus round it shows its answers alone.");
   return `<article class="mind-card" data-seat="${seat}">
     <div class="mind-head"><span class="dot s${seat}"></span><b>${seatTitle(seat)}</b>
@@ -937,6 +967,7 @@ function readCard(r, seat) {
 function showWork(key, m, turn, r) {
   const [kind, name] = key.split(":");
   if (kind === "call") return r ? callWork(r, r.move !== m.move) : "";
+  if (kind === "ask") { const p = latestAsk(m.seat, m.round); return p ? askWork(p, m.seat) : ""; }
   const src = kind === "move" || kind === "plan" ? turn : m;
   const w = src && src.work;
   if (!w) return `<div class="work"><p class="mind-note">No work in this log: only web games from 9 December 2026 on record it.</p></div>`;
@@ -961,9 +992,9 @@ function showWork(key, m, turn, r) {
 const line = (html, cls) => `<div${cls ? ` class="${cls}"` : ""}>${html}</div>`;
 
 // A formula, and under it each term on its own row, shut until "Show the work" (remembered in the browser)
-function workBox(title, eq, rows) {
+function workBox(title, eq, rows, figures = "") {  // figures show whether the work is open or shut
   const more = rows.length ? `<button type="button" class="more" data-work aria-expanded="${workOpen}">${workOpen ? "Hide the work" : "Show the work"}</button>` : "";
-  return `<div class="work${workOpen ? "" : " shut"}"><p class="eq"><b>${title}</b>${eq ? ` ${eq}` : ""}</p>`
+  return `<div class="work${workOpen ? "" : " shut"}"><p class="eq"><b>${title}</b>${eq ? ` ${eq}` : ""}</p>${figures}`
     + (rows.length && workOpen ? `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` : "") + more + "</div>";
 }
 
@@ -1097,6 +1128,153 @@ function stealWork(w, hybrid) {
     [`Seat ${n.seat + 1} next`, seatOdds(n, "")],
     [`Seat ${a.seat + 1} after`, seatOdds(a, a.letter ? `, after Seat ${n.seat + 1} calls ${a.letter}` : "")],
   ]);
+}
+
+// How LLM-like an opponent plays, from version 4: each time it could have solved (a spin, a vowel bought, a solve), how
+// likely its choice is from an LLM and from a bot, on two curves of the chance to solve at that board, by the share
+// showing and the bot's own read's confidence; the odds it plays like an LLM start even and multiply by that ratio
+// (rstlne/players/bot/steal.py). They mix its steal odds' two per-turn curves.
+const logisticOf = (w, share, c) => 1 / (1 + Math.exp(-(w[0] + w[1] * share + w[2] * c)));
+const chance = (p) => (p < 0.001 ? "under 0.1%" : p > 0.999 ? "over 99.9%" : pct(p));
+const times = (r) => (r >= 1000 ? Math.round(r).toLocaleString("en-US") : r >= 10 ? r.toFixed(0) : r.toFixed(2));
+const oddsText = (p) => (p >= 0.5 ? `${times(p / (1 - p))} to 1` : `1 to ${times((1 - p) / p)}`);
+const ACTED = { spin: "spun", buy_vowel: "bought a vowel", solve: "solved wrong" };
+const trailOf = (observer, seat) => opponents.filter((e) => e.observer === observer && e.seat === seat);
+
+function leans(e) {  // the choice's likelihood ratio, said the way it points
+  const r = e.solved ? e.q_llm / e.q_bot : (1 - e.q_llm) / (1 - e.q_bot), did = e.solved ? "solving" : "passing it up";
+  return r >= 1 ? `${did} is ${times(r)}× as likely from an LLM` : `${did} is ${times(1 / r)}× as likely from a bot`;
+}
+
+function choiceLines(e) {
+  return [`${e.solved ? "solved it" : ACTED[e.action] || e.action} at ${pct(e.share)} of the board showing, its own read ${pct(e.confidence)} sure`,
+          `an LLM solves there ${chance(e.q_llm)} of the time, a bot ${chance(e.q_bot)}: ${leans(e)}`,
+          `LLM-like ${pct(e.before)} → ${pct(e.after)}`];
+}
+
+function opponentWork(observer, seat) {
+  const trail = trailOf(observer, seat);
+  if (!trail.length) return "";
+  const key = `${observer}:${seat}`, sel = oppSel[key] != null && oppSel[key] < trail.length ? oppSel[key] : trail.length - 1;
+  const last = trail[trail.length - 1], solves = trail.filter((e) => e.solved).length;
+  const eq = `= <b>${pct(last.after)}</b>, odds ${oddsText(last.after)} from even, over ${trail.length} choice${trail.length === 1 ? "" : "s"} it could have solved on, ${solves} of them a solve`;
+  const rows = [...trail].reverse().slice(0, 12).map((e) => {
+    const [did, curves, moved] = choiceLines(e);
+    return [`Move ${e.move}`, line(did) + line(curves, "sub") + line(moved, "sub")];
+  });
+  if (trail.length > 12) rows.push(["Before", `${trail.length - 12} earlier choice${trail.length > 13 ? "s" : ""}, from 50%`]);
+  return workBox(`How LLM-like Seat ${seat + 1} plays`, eq, rows, oppCurves(trail, sel, key, seat) + oppTrail(trail, sel, key, seat));
+}
+
+// The two curves at the picked choice's board, against the bot's own read's confidence, with every choice the seat made:
+// a solve on the top line, a pass on the bottom one
+function oppCurves(trail, sel, key, seat) {
+  const e = trail[sel];
+  const W = 360, H = 150, L = 36, R = 12, T = 8, B = 22;
+  const X = (c) => L + c * (W - L - R), Y = (p) => T + (1 - p) * (H - T - B);
+  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
+    <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>
+    <text class="axis" x="${X(g)}" y="${H - 6}" text-anchor="middle">${pct(g)} sure</text>`).join("");
+  const path = (w) => Array.from({ length: 61 }, (_, i) => `${X(i / 60).toFixed(1)},${Y(logisticOf(w, e.share, i / 60)).toFixed(1)}`).join(" ");
+  svg += `<polyline class="curve llm" points="${path(e.llm_curve)}"/><polyline class="curve bot" points="${path(e.bot_curve)}"/>`;
+  svg += `<line class="guide" x1="${X(e.confidence)}" x2="${X(e.confidence)}" y1="${Y(0)}" y2="${Y(1)}"/>
+    <circle class="on-curve llm" cx="${X(e.confidence)}" cy="${Y(e.q_llm)}" r="3.5"/><circle class="on-curve bot" cx="${X(e.confidence)}" cy="${Y(e.q_bot)}" r="3.5"/>`;
+  const at = (t) => [X(t.confidence), Y(t.solved ? 1 : 0)];
+  svg += trail.map((t, i) => `<circle class="pt s${seat}${t.solved ? "" : " pass"}${i === sel ? " now" : ""}" cx="${at(t)[0]}" cy="${at(t)[1]}" r="${i === sel ? 5.5 : 4}"/>`).join("");
+  svg += trail.map((t, i) => `<circle class="hit" data-i="${i}" cx="${at(t)[0]}" cy="${at(t)[1]}" r="9"/>`).join("");
+  return `<figure class="mind-chart work-chart" data-opp="${key}"><h3>Chance to solve <span>at ${pct(e.share)} showing, as at move ${e.move}</span></h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="An LLM's and a bot's chance to solve against the bot's own confidence, with Seat ${seat + 1}'s choices">${svg}</svg>
+    <p class="legend"><span class="lg llm">an LLM</span><span class="lg bot">a bot</span><span class="lg mk s${seat}">solved</span><span class="lg mk pass s${seat}">passed it up</span></p>
+    <div class="mind-tip" hidden></div></figure>`;
+}
+
+// How LLM-like it read the seat after each choice, from 50% before the first
+function oppTrail(trail, sel, key, seat) {
+  const W = 360, H = 104, L = 36, R = 12, T = 8, B = 16;
+  const n = Math.max(trail.length, 5);
+  const X = (i) => L + (i / n) * (W - L - R), Y = (p) => T + (1 - p) * (H - T - B);
+  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
+    <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>`).join("");
+  trail.forEach((e, i) => {  // where each round's choices begin
+    if (i === 0 || e.round !== trail[i - 1].round) svg += `<text class="axis" x="${X(i + 1)}" y="${H - 3}" text-anchor="middle">R${e.round}</text>`;
+  });
+  svg += `<polyline class="line s${seat}" points="${[[0, 0.5], ...trail.map((e, i) => [i + 1, e.after])].map(([i, p]) => `${X(i)},${Y(p)}`).join(" ")}"/>`;
+  svg += `<circle class="start" cx="${X(0)}" cy="${Y(0.5)}" r="3"/>`;
+  svg += trail.map((e, i) => `<circle class="pt s${seat}${e.solved ? "" : " pass"}${i === sel ? " now" : ""}" cx="${X(i + 1)}" cy="${Y(e.after)}" r="${i === sel ? 5.5 : 4}"/>`).join("");
+  svg += trail.map((e, i) => `<circle class="hit" data-i="${i}" cx="${X(i + 1)}" cy="${Y(e.after)}" r="9"/>`).join("");
+  return `<figure class="mind-chart work-chart" data-opp="${key}"><h3>LLM-like <span>after each choice; pick one to see its curves</span></h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How LLM-like it read Seat ${seat + 1} after each choice">${svg}</svg>
+    <div class="mind-tip" hidden></div></figure>`;
+}
+
+function wireOpponent(fig) {
+  const key = fig.dataset.opp, [observer, seat] = key.split(":").map(Number), trail = trailOf(observer, seat);
+  const tip = fig.querySelector(".mind-tip");
+  fig.querySelectorAll(".hit").forEach((c) => {
+    const i = Number(c.dataset.i), e = trail[i];
+    c.onmouseenter = () => placeTip(fig, tip, c, `<b>Move ${e.move} · Seat ${e.seat + 1}</b><br>${choiceLines(e).join("<br>")}`);
+    c.onmouseleave = () => { tip.hidden = true; };
+    c.style.cursor = "pointer";
+    c.onclick = () => {  // picking the picked one goes back to following the latest
+      if (oppSel[key] === i) delete oppSel[key]; else oppSel[key] = i;
+      renderMind();
+    };
+  });
+}
+
+// A hybrid's model: what it said at its latest ask this round, and how far the bot trusted a fitting answer, on the
+// model's trust curve (rstlne/players/hybrid.py): t = logistic(a + b × shown + c × agrees + d × p + g × sure)
+const ASKED = { used: (a) => `trusted ${pct(a.trust)}`, "not solvable": () => "not solvable", "doesn't fit": () => "doesn't fit",
+                refuted: () => "ruled out", failed: () => "no answer", trusted: () => "taken as the answer" };
+const latestAsk = (seat, round) => [...minds].reverse().find((p) => p.seat === seat && p.round === round && p.asked);
+const modelOf = (seat) => short(String(seats[seat] ? seats[seat].label : "").split(" + ").pop().replace(" (full trust)", ""));
+
+function askWork(p, seat) {
+  const a = p.asked, name = escapeHtml(modelOf(seat)), answer = escapeHtml(a.answer || "");
+  const when = `at move ${p.move}${a.reused ? ", asked about this board already" : ""}`;
+  if (a.status === "trusted") return workBox(`${name}'s answer`, `${answer}, <b>taken as the answer</b>: it gave it earlier this round and the board still allows it`, []);
+  if (a.status !== "used") {
+    const said = { "not solvable": "said the board isn't solvable yet, so the bot reads alone", "doesn't fit": `answered ${answer}, which doesn't fit the board: ignored`,
+                   refuted: `answered ${answer}, which a wrong solve ruled out: ignored`, failed: "gave no answer: the call failed" }[a.status] || escapeHtml(a.status);
+    return workBox(name, `${said} (${when})`, []);
+  }
+  const mixed = a.terms ? a.trust + (1 - a.trust) * a.terms.p_reader : null;
+  const eq = `${answer}, trusted <b>${pct(a.trust)}</b>; the bot's read went from ${pct(a.from)} to ${pct(a.to)} sure (${when})`;
+  if (!a.terms) return workBox(`Trust in ${name}`, eq, [["Terms", "This log doesn't keep what the trust read: hybrid asks record it from 10 December 2026."]]);
+  const t = a.terms, [A, B, C, D, G] = t.curve, n = (v) => (v < 0 ? "− " : "+ ") + Math.abs(v).toFixed(2);
+  const x = A + B * t.shown + C * t.agree + D * t.p_reader + G * t.confidence;
+  return workBox(`Trust in ${name}`, eq, [
+    ["Curve", line(`logistic(${A.toFixed(2)} ${n(B)} × ${pct(t.shown)} shown ${n(C)} × ${t.agree} ${n(D)} × ${pct(t.p_reader)} ${n(G)} × ${pct(t.confidence)}) = logistic(${x.toFixed(2)}) = ${pct(a.trust)}`)
+      + line(`${t.agree ? "the reader's best answer is the same, so agrees is 1" : "the reader's best answer is another, so agrees is 0"}; ${pct(t.p_reader)} is the reader's chance for ${answer}, ${pct(t.confidence)} its confidence in its own best`, "sub")
+      + line(`fit for ${name} on real game boards: how often a fitting answer it gave was right`, "sub")],
+    ["Mixed in", line(`${answer} carries ${pct(a.trust)} of the weight and the reader's answers the rest: ${pct(a.trust)} + ${pct(1 - a.trust)} × ${pct(t.p_reader)} = ${pct(mixed)}`)
+      + line(`the bot's read: ${pct(a.from)} → ${pct(a.to)} sure in its best answer`, "sub")],
+  ], trustCurve(a, name));
+}
+
+// Trust against the share showing, with and without the reader agreeing, at this ask's other terms; the ask on its curve
+function trustCurve(a, name) {
+  const t = a.terms, [A, B, C, D, G] = t.curve;
+  const f = (shown, agree) => 1 / (1 + Math.exp(-(A + B * shown + C * agree + D * t.p_reader + G * t.confidence)));
+  const W = 360, H = 140, L = 36, R = 12, T = 8, B2 = 22;
+  const X = (v) => L + v * (W - L - R), Y = (p) => T + (1 - p) * (H - T - B2);
+  let svg = [0, 0.5, 1].map((g) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(g)}" y2="${Y(g)}"/>
+    <text class="axis" x="${L - 5}" y="${Y(g) + 3}" text-anchor="end">${pct(g)}</text>
+    <text class="axis" x="${X(g)}" y="${H - 6}" text-anchor="middle">${pct(g)} shown</text>`).join("");
+  const path = (agree) => Array.from({ length: 61 }, (_, i) => `${X(i / 60).toFixed(1)},${Y(f(i / 60, agree)).toFixed(1)}`).join(" ");
+  svg += `<polyline class="curve llm" points="${path(1)}"/><polyline class="curve bot" points="${path(0)}"/>`;
+  svg += `<circle class="pt ask now" cx="${X(t.shown)}" cy="${Y(a.trust)}" r="5.5"/><circle class="hit" cx="${X(t.shown)}" cy="${Y(a.trust)}" r="9"/>`;
+  return `<figure class="mind-chart work-chart" data-trust="${escapeHtml(a.answer || "")}"><h3>Trust in ${name} <span>at the reader's ${pct(t.p_reader)} for it, ${pct(t.confidence)} sure</span></h3>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trust in ${name}'s answer against the share of the board showing">${svg}</svg>
+    <p class="legend"><span class="lg llm">the reader agrees</span><span class="lg bot">it doesn't</span><span class="lg mk ask">this ask</span></p>
+    <div class="mind-tip" hidden></div></figure>`;
+}
+
+function wireTrust(fig) {
+  const tip = fig.querySelector(".mind-tip"), c = fig.querySelector(".hit");
+  if (!c) return;
+  c.onmouseenter = () => placeTip(fig, tip, c, `<b>${escapeHtml(fig.dataset.trust)}</b><br>${fig.querySelector("h3 span").textContent}`);
+  c.onmouseleave = () => { tip.hidden = true; };
 }
 
 function goalWork(g, seat) {
@@ -1546,7 +1724,7 @@ async function showReplays() {
 async function openReplay(name) {
   leave();
   mode = "replay";
-  mindOn = null; mindTab = null; mindPick = {}; mindTall = {}; readsFetch = null;
+  mindOn = null; mindTab = null; mindPick = {}; mindTall = {}; readsFetch = null; oppSel = {};
   const r = await fetch(`/api/logs/${encodeURIComponent(name)}`);
   const data = await r.json();
   if (!r.ok) { await showReplays(); $("#replay-list").insertAdjacentHTML("afterbegin", `<div class="setup-error">${escapeHtml(data.detail || "That log couldn't be replayed.")}</div>`); return; }
@@ -1559,7 +1737,8 @@ async function openReplay(name) {
          animate: store.get(ANIMATE_SAVED, true), stops: new Set(store.get(STOPS_SAVED, ["solve", "bust", "round"])) };
   $("#controls").hidden = true; $("#transport").hidden = false;
   seek(0);
-  if (data.meta.letter_calls > data.meta.reads) fetchReads(name);
+  const bots = (data.meta.kinds || []).some((k) => k === "bot" || k === "hybrid");
+  if (data.meta.letter_calls > data.meta.reads || (bots && !data.meta.opponents_logged)) fetchReads(name);
 }
 
 // A solve's step ends on the solved board. What follows it in the log (the next round's card, the new scores,

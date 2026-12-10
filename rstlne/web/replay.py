@@ -34,7 +34,7 @@ from rstlne.players.bot.player import BotPlayer, explain
 from rstlne.players.decision import decision_lines
 from rstlne.players.hybrid import ask_line
 from rstlne.web.reads import LETTER_CALLS, Judge
-from rstlne.web.session import Narrator, mind_of, read_event
+from rstlne.web.session import Narrator, mind_of, opponent_events, read_event
 
 
 def label_of(seat: dict) -> str:
@@ -165,10 +165,18 @@ def replay(path: Path) -> dict:
     if header.get("bonus_puzzle"):
         rounds.append({"round": None, "category": header["bonus_puzzle"]["category"], "answer": header["bonus_puzzle"]["answer"]})
     summary = next((r for r in rows if r.get("type") == "summary"), None)
-    # the reader's read of a letter call is logged on the line after its action (web games from 9 December 2026 on);
-    # one without its basis read a beat's view of the board, not the call's or the bot's own, and is read again
-    logged_reads = {n - 1: {k: v for k, v in r.items() if k not in ("type", "seat", "move")}
-                    for n, r in enumerate(rows[1:], 2) if r.get("type") == "read" and "basis" in r}
+    # the reader's read of a letter call, and each bot's read of the mover, follow their action's line (web games from 9
+    # and 10 December 2026 on); a read without its basis read a beat's view of the board, not the call's or the bot's
+    # own, and is read again
+    logged_reads, logged_opponents, at = {}, {}, None
+    for n, r in enumerate(rows[1:], 2):
+        kind = r.get("type")
+        if kind == "action":
+            at = n
+        elif kind == "read" and "basis" in r and at is not None:
+            logged_reads[at] = {k: v for k, v in r.items() if k not in ("type", "seat", "move")}
+        elif kind == "opponent" and at is not None:
+            logged_opponents.setdefault(at, []).append({k: v for k, v in r.items() if k not in ("type", "move", "action")})
     calls = 0
     for n, row, before, state in steps(path, rows):
         raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
@@ -176,7 +184,8 @@ def replay(path: Path) -> dict:
         seat = seats[row["seat"]]
         calls += is_call(row, before)
         events += narrator.move(before, state, [] if skipped else thoughts_of(seat, raw), skipped=skipped,
-                                mind=None if skipped else mind_of(seat, raw), read=logged_reads.get(n))
+                                mind=None if skipped else mind_of(seat, raw), read=logged_reads.get(n),
+                                opponents=logged_opponents.get(n, ()))
     if summary is not None:
         usage = [{"model": labels[i], **u} for i, u in enumerate(summary.get("usage_by_seat") or []) if (u or {}).get("calls")]
         usage = [{"model": u["model"], "calls": u.get("calls", 0), "tokens": u.get("total_tokens", 0),
@@ -185,33 +194,38 @@ def replay(path: Path) -> dict:
     return {"meta": {"name": Path(path).name, "seed": header["seed"], "started": header.get("started"),
                      "seats": labels, "kinds": [s.get("kind") for s in seats], "moves": narrator.moves,
                      "finished": summary is not None, "rounds": rounds,
-                     "letter_calls": calls, "reads": len(logged_reads)},  # fewer reads than calls: GET .../reads
+                     "letter_calls": calls, "reads": len(logged_reads),  # fewer reads than calls: GET .../reads
+                     "opponents_logged": bool(header.get("opponent_lines"))},  # or none logged: GET .../reads
             "events": events}
 
 
-def reads_of(path: Path, judge: Judge) -> list[dict]:
-    """The reader's read of every letter call in a logged game, as a live game with no human seated logs them: for a
-    log from before 9 December 2026, or a game a human played. A bot or hybrid seat that reads with the judge's reader
-    gets back the read it played by: a stand-in bot reads the boards as it did, on its own turns and others'."""
+def rebuilt(path: Path, judge: Judge) -> dict:
+    """What a live game with no human seated logs for the bot's read, for a log that doesn't keep it (from before
+    9 and 10 December 2026, or a game a human played): the reader's read of every letter call, and each bot's read of
+    its opponents. A bot or hybrid seat that reads with the judge's reader gets back the reads it played by: a stand-in
+    bot reads the boards as it did, on its own turns and others', and reads its opponents as it did."""
     rows = read_log(path)
     seats = rows[0].get("seats") or []
-    out, moves, own = [], 0, None
+    reads, opponents, moves, own, seen = [], [], 0, None, {}
     for _, row, before, state in steps(path, rows):
         moves += 1
         if own is None:  # at the first move, which has the game's rules and wheel
             own = {i: BotPlayer(i, before.rules, before.wheel, judge.reader, version=judge.version)
                    for i, seat in enumerate(seats) if judge.reads_itself(seat)}
+            seen = {i: 0 for i in own}  # each stand-in reads its opponents as the seat did
         seat = row["seat"]
         view = public_view(before, seat)
         belief = own[seat].read_of(view) if seat in own else None  # as its decision read the board
         if is_call(row, before):
             read = judge.call(view, state.last, belief)
-            out.append(read_event(before, seat, moves, read))
+            reads.append(read_event(before, seat, moves, read))
         if before.round:
             judge.note(state.last, before.round.number)
         for i, bot in own.items():
             bot.observe(public_view(state, i), state.last)
-    return out
+        opponents += [{"type": "opponent", "move": moves, "round": before.round.number if before.round else None,
+                       "action": state.last.action.kind, **o} for o in opponent_events(own, seen)]
+    return {"reads": reads, "opponents": opponents}
 
 
 def list_logs(folder: Path, limit: int = 300) -> list[dict]:

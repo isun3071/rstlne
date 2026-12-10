@@ -25,7 +25,7 @@ from rstlne.players.bot import versions
 from rstlne.players.bot.player import BotPlayer, make_reader
 from rstlne.players.hybrid import curves_for
 from rstlne.web.reads import Judge
-from rstlne.web.replay import list_logs, reads_of, replay
+from rstlne.web.replay import list_logs, rebuilt, replay
 from rstlne.web.session import WebGame, WebHuman
 
 STATIC = Path(__file__).parent / "static"
@@ -246,8 +246,8 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
 
     @app.get("/api/logs/{name}/reads")
     def log_reads(name: str) -> dict:
-        """The reader's read of every letter call in a log that doesn't keep them: an older log, or a game a human
-        played. One game's reads take a few seconds; they're kept for the latest few logs."""
+        """The bot's read for a log that doesn't keep it, an older log or a game a human played: the reader's read of
+        every letter call, and each bot's read of its opponents. One game takes a few seconds; the latest few are kept."""
         if not replays:
             raise HTTPException(404, "replays are off")
         path = log_file(name)
@@ -256,11 +256,11 @@ def create_app(*, config: dict | None = None, puzzles_path: Path | None = None, 
         with reading["lock"]:
             if key not in reading["cache"]:
                 try:
-                    got = reads_of(path, Judge(reader, version))
+                    got = rebuilt(path, Judge(reader, version))
                 except ValueError as err:
                     raise HTTPException(422, str(err)) from None
                 reading["cache"] = {**dict(list(reading["cache"].items())[-7:]), key: got}
-            return {"reads": reading["cache"][key]}
+            return reading["cache"][key]
 
     @app.delete("/api/games/{game_id}")
     def close(game_id: str) -> dict:

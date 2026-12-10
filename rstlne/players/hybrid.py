@@ -191,12 +191,18 @@ def ask(client: OpenRouter, model: str, view: PublicView, refuted: frozenset[str
     return Asked(None, ATTEMPTS, time.monotonic() - began, routed, usage)
 
 
+def trust_terms(curve: tuple[float, ...], shown: float, alone: Belief, answer: str) -> dict:
+    """What the trust curve reads: share showing, whether the reader's best answer is the model's, the reader's
+    probability for it, and its confidence in its own best answer; with the curve, for the web page's work."""
+    return {"shown": shown, "agree": float(alone.best == answer), "p_reader": dict(alone.answers).get(answer, 0.0),
+            "confidence": alone.confidence, "curve": list(curve)}
+
+
 def trust_of(curve: tuple[float, ...], shown: float, alone: Belief, answer: str) -> float:
     """The trust curve: t from share showing, agreement, the reader's probability for the answer, and its confidence."""
     a, b, c, d, g = curve
-    agree = float(alone.best == answer)
-    p_reader = dict(alone.answers).get(answer, 0.0)
-    return logistic(a + b * shown + c * agree + d * p_reader + g * alone.confidence)
+    t = trust_terms(curve, shown, alone, answer)
+    return logistic(a + b * t["shown"] + c * t["agree"] + d * t["p_reader"] + g * t["confidence"])
 
 
 def _assistant(message) -> dict:
@@ -327,7 +333,7 @@ class HybridPlayer(BotPlayer):
         self.usage += asked.usage
         self._ask_usage += asked.usage
         reply = asked.reply
-        answer, status, trust, belief = None, "failed" if reply is None else "not solvable", None, alone
+        answer, status, trust, belief, terms = None, "failed" if reply is None else "not solvable", None, alone, None
         if reply and reply[0]:
             try:
                 answer = normalize(reply[1])
@@ -340,6 +346,7 @@ class HybridPlayer(BotPlayer):
             else:
                 status = "used"
                 trust = trust_of(self.trust, share_revealed(view.board), alone, answer)
+                terms = trust_terms(self.trust, share_revealed(view.board), alone, answer)
                 belief = self.reader.read(view, refuted, (answer, trust))
         record = {
             "n": self._asked, "model": self.model, "provider": asked.provider,
@@ -347,6 +354,8 @@ class HybridPlayer(BotPlayer):
             "status": status, "trust": trust, "reader_confidence": alone.confidence,
             "merged_confidence": belief.confidence, "attempts": asked.attempts, "seconds": round(asked.seconds, 2),
         }
+        if terms:
+            record["terms"] = terms  # what its trust read, for the web page's trust curve; it changes nothing
         return {"record": record, "belief": belief, "answer": answer}
 
 

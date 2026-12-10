@@ -112,6 +112,10 @@ def test_trust_reads_shown_agreement_the_readers_probability_and_its_confidence(
     share = 5 / 14
     x = 0.0 + 1.0 * share + 2.0 * (alone.best == "WHOOL OF FORTUNE") + 3.0 * p + 4.0 * alone.confidence
     assert player.last_call.raw["ask"]["trust"] == pytest.approx(1 / (1 + math.exp(-x)))
+    terms = player.last_call.raw["ask"]["terms"]  # for the web page's trust curve
+    assert terms == {"shown": pytest.approx(share), "agree": float(alone.best == "WHOOL OF FORTUNE"),
+                     "p_reader": pytest.approx(p), "confidence": pytest.approx(alone.confidence),
+                     "curve": [0.0, 1.0, 2.0, 3.0, 4.0]}
 
 
 @pytest.mark.parametrize("answer, status", [

@@ -78,8 +78,36 @@ def mind_of(seat: dict, raw: dict | None) -> dict | None:
         "planner": raw.get("planner"), "planner_values": raw.get("planner_values") or {},
         "letters": raw.get("letter_pick"),
         "ask": ask_line(str(seat.get("model")), ask) if seat.get("kind") == "hybrid" and ask else None,
+        "asked": asked_of(ask) if seat.get("kind") == "hybrid" and ask else None,
         "work": raw.get("work"),  # how it got each number (work.py); logs from before 2026-12-09 have none
     }
+
+
+def asked_of(ask: dict) -> dict:
+    """A hybrid's ask for its card: what its model said, how far the bot trusted it and the terms that trust read
+    (logs from before 10 December 2026 have none), and its read before and after."""
+    reply = ask.get("reply") or {}
+    return {"status": ask.get("status"), "answer": reply.get("answer", ask.get("answer")), "trust": ask.get("trust"),
+            "from": ask.get("reader_confidence"), "to": ask.get("merged_confidence"), "terms": ask.get("terms"),
+            "reused": bool(ask.get("reused"))}
+
+
+def opponent_events(players: Sequence, seen: dict[int, int]) -> list[dict]:
+    """What each bot or hybrid seat made of the move just played, if the mover could have solved: how likely the choice
+    is from an LLM and from a bot, on the curves it reads them by, and how LLM-like the mover reads before and after.
+    `seen` holds how many of each seat's choices went out already."""
+    out = []
+    for i, start in seen.items():
+        steal = players[i].steal
+        for e in steal.seen[start:]:
+            out.append({"observer": i, **e, "llm_curve": list(steal.knobs.steal_prior), "bot_curve": list(steal.knobs.steal_bot)})
+        seen[i] = len(steal.seen)
+    return out
+
+
+def observers(players: Sequence) -> dict[int, int]:
+    """The seats that read their opponents: bots and hybrids (by what they say they are), each with none sent yet."""
+    return {i: 0 for i, p in enumerate(players) if isinstance(p, BotPlayer) and p.describe().get("kind") in ("bot", "hybrid")}
 
 
 def read_event(before: GameState, seat: int, move: int, read: dict) -> dict:
@@ -124,9 +152,11 @@ class Narrator:
         return []
 
     def move(self, before: GameState, state: GameState, thoughts: Sequence[str] = (), hold: float = 0,
-             skipped: bool = False, mind: dict | None = None, read: dict | None = None) -> list[dict]:
-        """The events for one applied action: the move, any thinking, a bot's read (mind_of) and the reader's read of a
-        letter call (reads.py), a solved board, the next round, the table."""
+             skipped: bool = False, mind: dict | None = None, read: dict | None = None,
+             opponents: Sequence[dict] = ()) -> list[dict]:
+        """The events for one applied action: the move, any thinking, a bot's read (mind_of), the reader's read of a
+        letter call (reads.py), each bot's read of the mover (opponent_events), a solved board, the next round, the
+        table."""
         result = state.last
         self.moves += 1
         text = describe(result, self.viewer, self.names)
@@ -147,6 +177,9 @@ class Narrator:
                            "shown": share_revealed(public_view(before, result.seat).board), **mind})
         if self.thoughts and read:
             events.append(self.read(before, result.seat, read))
+        if self.thoughts:
+            events += [{"type": "opponent", "move": self.moves, "round": before.round.number if before.round else None,
+                        "action": result.action.kind, **o} for o in opponents]
         puzzle = before.round.puzzle if before.round else None
         source = self._source(before)
         if result.outcome == "solved" and puzzle:
@@ -283,6 +316,7 @@ class WebGame:
         self.humans = [i for i, p in enumerate(players) if isinstance(p, WebHuman)]
         self.judge = None if self.humans else judge  # the reader's read of each letter call: it would give the board away
         self.reads_itself = {i for i, p in enumerate(players) if self.judge and self.judge.reads_itself(p.describe())}
+        self.observers = {} if self.humans else observers(players)  # how LLM-like each bot reads the others: not with a human
         self._log: GameLog | None = None
         self.viewer = self.humans[0] if len(self.humans) == 1 else None  # "You" only when one human plays
         names = [p.name if isinstance(p, WebHuman) else None for p in players]
@@ -401,7 +435,8 @@ class WebGame:
             self.emit(event)
         self._beat(state)
         try:
-            with GameLog(self.log_path, state, self.players, {"puzzle_sources": self.sources} if self.sources else None) as log:
+            header = ({"puzzle_sources": self.sources} if self.sources else {}) | ({"opponent_lines": True} if self.observers else {})
+            with GameLog(self.log_path, state, self.players, header or None) as log:
                 self._log = log
                 final = play_game(state, self.players, log, on_result=self._result)
         except GameStopped:
@@ -427,9 +462,12 @@ class WebGame:
             own = player.read_of(view) if state.last.seat in self.reads_itself else None  # the read it played by
             read = self.judge.call(view, state.last, own)
             self.judge.note(state.last, before.round.number)
-        events = self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind, read=read)
+        opponents = opponent_events(self.players, self.observers)
+        events = self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind, read=read, opponents=opponents)
         if read and self._log:  # after its action's line, so a replay gives it back
             self._log.record("read", seat=state.last.seat, move=self.narrator.moves, **read)
+        for o in opponents if self._log else ():
+            self._log.record("opponent", move=self.narrator.moves, action=state.last.action.kind, **o)
         for event in events:
             self.emit(event)
             if event["type"] == "solved" and hold:
