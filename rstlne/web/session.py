@@ -282,6 +282,7 @@ class WebGame:
         self.sleep = sleep
         self.humans = [i for i, p in enumerate(players) if isinstance(p, WebHuman)]
         self.judge = None if self.humans else judge  # the reader's read of each letter call: it would give the board away
+        self.reads_itself = {i for i, p in enumerate(players) if self.judge and self.judge.reads_itself(p.describe())}
         self._log: GameLog | None = None
         self.viewer = self.humans[0] if len(self.humans) == 1 else None  # "You" only when one human plays
         names = [p.name if isinstance(p, WebHuman) else None for p in players]
@@ -422,7 +423,9 @@ class WebGame:
         mind = None if skipped else mind_of(player.describe(), raw)
         read = None
         if self.judge and before.round:
-            read = self.judge.call(public_view(before, state.last.seat), state.last)
+            view = public_view(before, state.last.seat)
+            own = player.read_of(view) if state.last.seat in self.reads_itself else None  # the read it played by
+            read = self.judge.call(view, state.last, own)
             self.judge.note(state.last, before.round.number)
         events = self.narrator.move(before, state, thoughts, hold, skipped=skipped, mind=mind, read=read)
         if read and self._log:  # after its action's line, so a replay gives it back
@@ -439,7 +442,8 @@ class WebGame:
             return
         self.emit({"type": "thinking", "seat": state.seat})
         wait = self.pause
-        if self.judge and state.round and might_call(state):  # read the board during the beat, so the call's read is ready
+        if self.judge and state.round and state.seat not in self.reads_itself and might_call(state):
+            # read the board during the beat, so the call's read is ready; a bot's or hybrid's own read is its own
             start = self.clock()
             self.judge.read(public_view(state, state.seat))
             wait = max(0.0, wait - (self.clock() - start))

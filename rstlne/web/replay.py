@@ -30,7 +30,7 @@ from rstlne.engine.state import (
 )
 from rstlne.engine.wheel import Overlay, WheelSpec
 from rstlne.players.bot import versions
-from rstlne.players.bot.player import explain
+from rstlne.players.bot.player import BotPlayer, explain
 from rstlne.players.decision import decision_lines
 from rstlne.players.hybrid import ask_line
 from rstlne.web.reads import LETTER_CALLS, Judge
@@ -165,9 +165,10 @@ def replay(path: Path) -> dict:
     if header.get("bonus_puzzle"):
         rounds.append({"round": None, "category": header["bonus_puzzle"]["category"], "answer": header["bonus_puzzle"]["answer"]})
     summary = next((r for r in rows if r.get("type") == "summary"), None)
-    # the reader's read of a letter call is logged on the line after its action (web games from 9 December 2026 on)
+    # the reader's read of a letter call is logged on the line after its action (web games from 9 December 2026 on);
+    # one without its basis read a beat's view of the board, not the call's or the bot's own, and is read again
     logged_reads = {n - 1: {k: v for k, v in r.items() if k not in ("type", "seat", "move")}
-                    for n, r in enumerate(rows[1:], 2) if r.get("type") == "read"}
+                    for n, r in enumerate(rows[1:], 2) if r.get("type") == "read" and "basis" in r}
     calls = 0
     for n, row, before, state in steps(path, rows):
         raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
@@ -190,15 +191,26 @@ def replay(path: Path) -> dict:
 
 def reads_of(path: Path, judge: Judge) -> list[dict]:
     """The reader's read of every letter call in a logged game, as a live game with no human seated logs them: for a
-    log from before 9 December 2026, or a game a human played."""
-    out, moves = [], 0
-    for _, row, before, state in steps(path, read_log(path)):
+    log from before 9 December 2026, or a game a human played. A bot or hybrid seat that reads with the judge's reader
+    gets back the read it played by: a stand-in bot reads the boards as it did, on its own turns and others'."""
+    rows = read_log(path)
+    seats = rows[0].get("seats") or []
+    out, moves, own = [], 0, None
+    for _, row, before, state in steps(path, rows):
         moves += 1
+        if own is None:  # at the first move, which has the game's rules and wheel
+            own = {i: BotPlayer(i, before.rules, before.wheel, judge.reader, version=judge.version)
+                   for i, seat in enumerate(seats) if judge.reads_itself(seat)}
+        seat = row["seat"]
+        view = public_view(before, seat)
+        belief = own[seat].read_of(view) if seat in own else None  # as its decision read the board
         if is_call(row, before):
-            read = judge.call(public_view(before, row["seat"]), state.last)
-            out.append(read_event(before, row["seat"], moves, read))
+            read = judge.call(view, state.last, belief)
+            out.append(read_event(before, seat, moves, read))
         if before.round:
             judge.note(state.last, before.round.number)
+        for i, bot in own.items():
+            bot.observe(public_view(state, i), state.last)
     return out
 
 

@@ -590,7 +590,13 @@ function renderThoughts() {
 const MOVE_NAMES = { spin: "Spin", buy_vowel: "Buy a vowel", solve: "Solve" };
 const PLAN_NAMES = { spin: "Spin again", solve: "Solve" };
 const BUSTS = { bankrupt: "loses its bank and turn", lose_a_turn: "loses its turn" };
-const pct = (p) => `${Math.round(p * 100)}%`;
+// A chance reads 0% or 100% only when it is one: 99.5% to hit is 99.5%, and the letter it trails is likelier
+const pct = (p) => {
+  const v = p * 100;
+  if (v >= 99.5 && v < 100 - 1e-6) return `${Math.min(v, 99.9).toFixed(1)}%`;
+  if (v > 1e-6 && v < 0.5) return `${Math.max(v, 0.1).toFixed(1)}%`;
+  return `${Math.round(v)}%`;
+};
 const worth = (v, win) => (win ? `${(v * 100).toFixed(1)}%` : (v < 0 ? "−" : "") + money(Math.round(Math.abs(v))));
 const copies = (n) => Number(n).toFixed(1);
 const frac = (n) => {  // wedges: the Million wedge's thirds read as ⅓ and ⅔
@@ -601,6 +607,9 @@ const frac = (n) => {  // wedges: the Million wedge's thirds read as ⅓ and ⅔
 };
 const isBot = (s) => !!(seats[s] && (seats[s].kind === "bot" || seats[s].kind === "hybrid"));
 const seatTitle = (i) => `Seat ${i + 1} · ${escapeHtml(short(seats[i] ? seats[i].label : ""))}`;
+// One line in the sidebar's seat list: a bot's strategy words would push a hybrid's model out of sight; the full name
+// is the line's hover text and its card's heading
+const seatBrief = (i) => `Seat ${i + 1} · ${escapeHtml(short(seats[i] ? seats[i].label : "").replace(/^(bot v\S+) \([^)]*\)/, "$1"))}`;
 const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 
 function queueMind() {  // one drawing a frame: a seek handles a whole game's events at once
@@ -712,7 +721,7 @@ function mindSeats(all, latest, called) {
     const m = latest[s], r = called[s];
     const now = isBot(s) ? (!m ? "no move yet this round" : m.best ? `${pct(m.confidence)} sure · ${escapeHtml(m.best)}` : "no answer in sight")
       : r ? `called ${r.letter}: ${r.repeat ? "already called" : `${pct(r.p)} to hit, ${standing(r)}`}` : readsNote() || "no letter called yet this round";
-    return `<button type="button" class="mind-seat${mindOn.has(s) ? " on" : ""}" data-toggle="${s}" aria-pressed="${mindOn.has(s)}" title="${seatTitle(s)}"><span class="dot s${s}"></span><b>${seatTitle(s)}</b><small>${now}</small></button>`;
+    return `<button type="button" class="mind-seat${mindOn.has(s) ? " on" : ""}" data-toggle="${s}" aria-pressed="${mindOn.has(s)}" title="${seatTitle(s)}"><span class="dot s${s}"></span><b>${seatBrief(s)}</b><small>${now}</small></button>`;
   }).join("");
   return `<div class="mind-seats"><h3>Seats shown</h3><div class="mind-seat-row">${rows}</div></div>`;
 }
@@ -873,7 +882,8 @@ function mindCard(m, seat, r) {
   const odds = ["Odds", []];
   if (m && m.p_steal != null) odds[1].push({ key: "steal", name: "Opponent solves first", value: pct(m.p_steal) });
   if (m && m.work && m.work.goal) odds[1].push({ key: "goal", name: "Taking the round", value: `${worth(m.work.goal.chance, true)} to win` });
-  const call = ["Reader", r ? [{ key: "call", name: r.repeat ? r.letter : `${r.letter} ${pct(r.p)}`, value: standing(r), title: `move ${r.move}: ${found(r)}` }] : []];
+  const hybrid = seats[seat] && seats[seat].kind === "hybrid";  // its own odds mix in its model's answer; the reader's don't
+  const call = [hybrid ? "Reader alone" : "Reader", r ? [{ key: "call", name: r.repeat ? r.letter : `${r.letter} ${pct(r.p)}`, value: standing(r), title: `move ${r.move}: ${found(r)}` }] : []];
   const rows = [moves, letters, odds, call];
 
   const keys = rows.flatMap(([, cs]) => cs.map((c) => c.key));

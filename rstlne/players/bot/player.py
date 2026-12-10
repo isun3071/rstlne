@@ -426,6 +426,12 @@ class BotPlayer(Player):
     def _refuted_in(self, view: PublicView) -> frozenset[str]:
         return self._refuted.get(view.round_number, frozenset())
 
+    def read_of(self, view: PublicView) -> Belief:
+        """Its reader's read of this board, the one it plays by (a hybrid's before its model's answer mixes in): read
+        once per board, from the first view it read it in, on its own turn or watching another seat's. For the web
+        page's reader's read of its calls (web/reads.py); it changes nothing."""
+        return self._read(view)
+
     def _read(self, view: PublicView) -> Belief:
         refuted = self._refuted_in(view)
         key = (view.round_number, view.category, view.board, view.used_letters, refuted)
