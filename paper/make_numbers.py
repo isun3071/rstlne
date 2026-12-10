@@ -9,6 +9,7 @@ The text never types a result; it uses these macros. A number numbers.json doesn
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -260,6 +261,8 @@ def macros(n: dict) -> dict[str, str | None]:
     for name, key in (("LunaHybrid", LUNA_H), ("HaikuHybrid", HAIKU_H), ("Done", D1), ("LunaDec", LUNA_D)):
         p = aired_pairs.get((key, "bot"))
         m[f"AiredBonus{name}MinusBot"] = None if p is None else f"{pts(p['gap'], 0)} ({pts(p['ci95'][0], 0)} to {pts(p['ci95'][1], 0)})"
+        m[f"AiredBonus{name}MinusBotGap"] = None if p is None else pts(p["gap"], 0)
+        m[f"AiredBonus{name}MinusBotCI"] = None if p is None else f"{pts(p['ci95'][0], 0)} to {pts(p['ci95'][1], 0)}"
     # Section 9: the bonus test on our deck and on aired puzzles, the memory probe, Blatt's 15. Counts print as the
     # number right; a ...N macro holds the asks when they aren't the whole deck.
     players = {name: key for name, (_, key) in ALONE.items()} | {"Bot": "bot",
@@ -277,8 +280,9 @@ def macros(n: dict) -> dict[str, str | None]:
                 # its picks: its three commonest consonants and commonest vowel, and the share of its consonant picks
                 # that are the contestants' favourites C, M and D (Spaniel 2013)
                 cons = sorted(e["consonants"].items(), key=lambda kv: (-kv[1], kv[0]))
-                m[f"{prefix}{name}Picks"] = ", ".join(k for k, _ in cons[:2]) + f" and {cons[2][0]}"
+                m[f"{prefix}{name}Picks"] = ", ".join(k for k, _ in cons[:2]) + f", and {cons[2][0]}"
                 m[f"{prefix}{name}Vowel"] = sorted(e["vowels"].items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+                m[f"{prefix}{name}Letters"] = ", ".join(k for k, _ in cons[:3]) + f", and {m[f'{prefix}{name}Vowel']}"
                 m[f"{prefix}{name}Favourites"] = pct(sum(e["consonants"].get(c, 0) for c in "CMD") / sum(e["consonants"].values()), 0)
     # the bots' consonant calls in the alone lineups: likelier letters passed over, and what each would have done
     t = get(n, "letter_trade") or {}
@@ -379,7 +383,23 @@ def macros(n: dict) -> dict[str, str | None]:
         m[key] = pts(p["diff"])
         m[key + "CI"] = f"{pts(p['ci95'][0])} to {pts(p['ci95'][1])}" if p.get("ci95") else None
     m.update(grid(n["pairs"]))
+    m.update(unsigned(m))
     return m
+
+
+_SIGNED = r"(?:\+|\$-\$)(?:\\\$)?[\d,]+(?:\.\d+)?"
+
+
+def unsigned(m: dict[str, str | None]) -> dict[str, str | None]:
+    """Each signed gap's size without its sign, as {name}Abs, for prose that says the direction in words ("trails by",
+    "costs"): +19 and +19 gives 19, $-$41 and $-$39 gives 41 and 39, $-$\\$1,619 gives \\$1,619. Intervals keep their signs."""
+    out = {}
+    for name, value in m.items():
+        if value is None or name.endswith("CI") or not re.fullmatch(f"{_SIGNED}(?: and {_SIGNED})?", value):
+            continue
+        parts = [re.sub(r"^(?:\+|\$-\$)", "", p) for p in value.split(" and ")]
+        out[name + "Abs"] = parts[0] if len(set(parts)) == 1 else " and ".join(parts)
+    return out
 
 
 def main() -> None:
