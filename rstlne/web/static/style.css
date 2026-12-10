@@ -350,7 +350,14 @@ button.mind-seat:hover { border-color: var(--ink2); }
 .mind-card { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--edge); }
 .mind-tabs { display: flex; gap: 4px; align-items: flex-end; margin-top: 26px; border-bottom: 1px solid var(--edge); }
 .mind-tabs [role="tablist"] { display: flex; gap: 4px; }
-.mind .tog.follow { margin: 0 0 6px auto; }
+.mind .tog.follow { margin: 0 0 6px auto; white-space: nowrap; }
+.mind-tab { white-space: nowrap; }
+@media (max-width: 480px) {  /* a phone: Follow play on its own line, over the tabs */
+  .mind-tabs { flex-wrap: wrap; }
+  .mind-tabs [role="tablist"] { flex-basis: 100%; }
+  .mind .tog.follow { order: -1; margin: 0 0 10px auto; }
+  .mind-tab { gap: 6px; padding: 7px 10px; }
+}
 .mind-tab { display: inline-flex; gap: 8px; align-items: center; margin-bottom: -1px; padding: 7px 14px; border: 1px solid transparent;
   border-bottom: none; border-radius: 10px 10px 0 0; background: none; color: var(--ink2); }
 .mind-tab:hover:not(.on) { color: var(--ink); background: none; border-color: transparent; }
