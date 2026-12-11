@@ -33,6 +33,15 @@
 \newcommand{\AiredBonusDoneTPicks}{D, C, and Y}
 \newcommand{\AiredBonusDoneTShown}{50\%}
 \newcommand{\AiredBonusDoneTVowel}{I}
+\newcommand{\AiredBonusDoneThree}{\missing{AiredBonusDoneThree}}
+\newcommand{\AiredBonusDoneThreeH}{\missing{AiredBonusDoneThreeH}}
+\newcommand{\AiredBonusDoneThreeHShown}{\missing{AiredBonusDoneThreeHShown}}
+\newcommand{\AiredBonusDoneThreeMinusBot}{\missing{AiredBonusDoneThreeMinusBot}}
+\newcommand{\AiredBonusDoneThreeMinusBotCI}{\missing{AiredBonusDoneThreeMinusBotCI}}
+\newcommand{\AiredBonusDoneThreeMinusBotGap}{\missing{AiredBonusDoneThreeMinusBotGap}}
+\newcommand{\AiredBonusDoneThreeShown}{\missing{AiredBonusDoneThreeShown}}
+\newcommand{\AiredBonusDoneThreeT}{\missing{AiredBonusDoneThreeT}}
+\newcommand{\AiredBonusDoneThreeTShown}{\missing{AiredBonusDoneThreeTShown}}
 \newcommand{\AiredBonusDoneVowel}{I}
 \newcommand{\AiredBonusEmber}{90}
 \newcommand{\AiredBonusEmberFavourites}{37\%}
@@ -184,6 +193,9 @@
 \newcommand{\BlattDoneTContestant}{14}
 \newcommand{\BlattDoneTOwn}{14}
 \newcommand{\BlattDoneTOwnShown}{41\%}
+\newcommand{\BlattDoneThreeHOwnShown}{\missing{BlattDoneThreeHOwnShown}}
+\newcommand{\BlattDoneThreeOwnShown}{\missing{BlattDoneThreeOwnShown}}
+\newcommand{\BlattDoneThreeTOwnShown}{\missing{BlattDoneThreeTOwnShown}}
 \newcommand{\BlattEmberContestant}{12}
 \newcommand{\BlattEmberOwn}{14}
 \newcommand{\BlattEmberOwnShown}{45\%}
@@ -300,6 +312,12 @@
 \newcommand{\BonusDoneTPicks}{D, C, and Y}
 \newcommand{\BonusDoneTShown}{52\%}
 \newcommand{\BonusDoneTVowel}{I}
+\newcommand{\BonusDoneThree}{\missing{BonusDoneThree}}
+\newcommand{\BonusDoneThreeH}{\missing{BonusDoneThreeH}}
+\newcommand{\BonusDoneThreeHShown}{\missing{BonusDoneThreeHShown}}
+\newcommand{\BonusDoneThreeShown}{\missing{BonusDoneThreeShown}}
+\newcommand{\BonusDoneThreeT}{\missing{BonusDoneThreeT}}
+\newcommand{\BonusDoneThreeTShown}{\missing{BonusDoneThreeTShown}}
 \newcommand{\BonusDoneVowel}{O}
 \newcommand{\BonusEmber}{94}
 \newcommand{\BonusEmberBandHigh}{97\%}
@@ -471,6 +489,7 @@
 \newcommand{\BotAccRange}{97--99}
 \newcommand{\BotHitRange}{89--91}
 \newcommand{\BotJudgeRange}{91--92}
+\newcommand{\BotOverDoneThrees}{\missing{BotOverDoneThrees}}
 \newcommand{\BotOverDones}{+84 and +81}
 \newcommand{\BotOverDonesAbs}{84 and 81}
 \newcommand{\BotOverGemDecs}{+57 and +59}
@@ -496,6 +515,7 @@
 \newcommand{\BotSureWon}{79\%}
 \newcommand{\BotSureWrong}{309}
 \newcommand{\BotTopRange}{72--74}
+\newcommand{\BotVsDoneThrees}{\missing{BotVsDoneThrees}}
 \newcommand{\BotVsDones}{88.3\%}
 \newcommand{\BotVsGemDecs}{71.9\%}
 \newcommand{\BotVsHaikus}{65.8\%}
@@ -621,6 +641,66 @@
 \newcommand{\DoneTWrongAll}{3}
 \newcommand{\DoneTWrongBoard}{1}
 \newcommand{\DoneTWrongBoardShare}{33\%}
+\newcommand{\DoneThreeAcc}{\missing{DoneThreeAcc}}
+\newcommand{\DoneThreeConsHit}{\missing{DoneThreeConsHit}}
+\newcommand{\DoneThreeConsRule}{\missing{DoneThreeConsRule}}
+\newcommand{\DoneThreeCost}{\missing{DoneThreeCost}}
+\newcommand{\DoneThreeExpressPass}{0}
+\newcommand{\DoneThreeExpressPlay}{0}
+\newcommand{\DoneThreeHAcc}{\missing{DoneThreeHAcc}}
+\newcommand{\DoneThreeHConsHit}{\missing{DoneThreeHConsHit}}
+\newcommand{\DoneThreeHConsRule}{\missing{DoneThreeHConsRule}}
+\newcommand{\DoneThreeHCost}{\missing{DoneThreeHCost}}
+\newcommand{\DoneThreeHExpressPass}{0}
+\newcommand{\DoneThreeHExpressPlay}{0}
+\newcommand{\DoneThreeHMovesPerGame}{\missing{DoneThreeHMovesPerGame}}
+\newcommand{\DoneThreeHMysteryBankrupt}{0}
+\newcommand{\DoneThreeHMysteryFlip}{0}
+\newcommand{\DoneThreeHMysteryKeep}{0}
+\newcommand{\DoneThreeHPlace}{\missing{DoneThreeHPlace}}
+\newcommand{\DoneThreeHRefusalsPerHundred}{\missing{DoneThreeHRefusalsPerHundred}}
+\newcommand{\DoneThreeHRoundMoney}{\missing{DoneThreeHRoundMoney}}
+\newcommand{\DoneThreeHRounds}{\missing{DoneThreeHRounds}}
+\newcommand{\DoneThreeHShown}{\missing{DoneThreeHShown}}
+\newcommand{\DoneThreeHTries}{\missing{DoneThreeHTries}}
+\newcommand{\DoneThreeHTriesAll}{\missing{DoneThreeHTriesAll}}
+\newcommand{\DoneThreeHWin}{\missing{DoneThreeHWin}}
+\newcommand{\DoneThreeHWinCI}{\missing{DoneThreeHWinCI}}
+\newcommand{\DoneThreeHWrong}{\missing{DoneThreeHWrong}}
+\newcommand{\DoneThreeMovesPerGame}{\missing{DoneThreeMovesPerGame}}
+\newcommand{\DoneThreeMysteryBankrupt}{0}
+\newcommand{\DoneThreeMysteryFlip}{0}
+\newcommand{\DoneThreeMysteryKeep}{0}
+\newcommand{\DoneThreePlace}{\missing{DoneThreePlace}}
+\newcommand{\DoneThreeRefusalsPerHundred}{\missing{DoneThreeRefusalsPerHundred}}
+\newcommand{\DoneThreeRoundMoney}{\missing{DoneThreeRoundMoney}}
+\newcommand{\DoneThreeRounds}{\missing{DoneThreeRounds}}
+\newcommand{\DoneThreeShown}{\missing{DoneThreeShown}}
+\newcommand{\DoneThreeTAcc}{\missing{DoneThreeTAcc}}
+\newcommand{\DoneThreeTConsHit}{\missing{DoneThreeTConsHit}}
+\newcommand{\DoneThreeTConsRule}{\missing{DoneThreeTConsRule}}
+\newcommand{\DoneThreeTCost}{\missing{DoneThreeTCost}}
+\newcommand{\DoneThreeTExpressPass}{0}
+\newcommand{\DoneThreeTExpressPlay}{0}
+\newcommand{\DoneThreeTMovesPerGame}{\missing{DoneThreeTMovesPerGame}}
+\newcommand{\DoneThreeTMysteryBankrupt}{0}
+\newcommand{\DoneThreeTMysteryFlip}{0}
+\newcommand{\DoneThreeTMysteryKeep}{0}
+\newcommand{\DoneThreeTPlace}{\missing{DoneThreeTPlace}}
+\newcommand{\DoneThreeTRefusalsPerHundred}{\missing{DoneThreeTRefusalsPerHundred}}
+\newcommand{\DoneThreeTRoundMoney}{\missing{DoneThreeTRoundMoney}}
+\newcommand{\DoneThreeTRounds}{\missing{DoneThreeTRounds}}
+\newcommand{\DoneThreeTShown}{\missing{DoneThreeTShown}}
+\newcommand{\DoneThreeTTries}{\missing{DoneThreeTTries}}
+\newcommand{\DoneThreeTTriesAll}{\missing{DoneThreeTTriesAll}}
+\newcommand{\DoneThreeTWin}{\missing{DoneThreeTWin}}
+\newcommand{\DoneThreeTWinCI}{\missing{DoneThreeTWinCI}}
+\newcommand{\DoneThreeTWrong}{\missing{DoneThreeTWrong}}
+\newcommand{\DoneThreeTries}{\missing{DoneThreeTries}}
+\newcommand{\DoneThreeTriesAll}{\missing{DoneThreeTriesAll}}
+\newcommand{\DoneThreeWin}{\missing{DoneThreeWin}}
+\newcommand{\DoneThreeWinCI}{\missing{DoneThreeWinCI}}
+\newcommand{\DoneThreeWrong}{\missing{DoneThreeWrong}}
 \newcommand{\DoneTries}{0.51}
 \newcommand{\DoneTriesAll}{183}
 \newcommand{\DoneVsBots}{$-$47 and $-$47}

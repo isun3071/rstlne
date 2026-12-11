@@ -37,6 +37,10 @@ default = "v6"
 "d1t" = { folder = "seed707-1d42eba1", label = "d1-ultra + Terra · bot · bot" }
 "djt" = { folder = "seed707-dab7ed82", label = "Jev + Terra · bot · bot" }
 "dgt" = { folder = "seed707-4436e7e5", label = "Gemini Dec. + Terra · bot · bot" }
+"d13" = { folder = "seed707-95addc00", label = "d1.3-ultra · bot · bot" }
+"d13h" = { folder = "seed707-d806645f", label = "d1.3-ultra + Haiku · bot · bot" }
+"d13t" = { folder = "seed707-873a3819", label = "d1.3-ultra + Terra · bot · bot" }
+"6d13" = { folder = "seed707-de6dfea8", label = "bot · d1.3-ultra · d1.3-ultra" }
 
 [v4]
 "1" = { folder = "seed707-d7589355", label = "Sol · DeepSeek · Haiku" }

@@ -25,6 +25,7 @@ LUNA_D, D1, JEV = "decision:openai/gpt-6-luna-decisions", "decision:liquid/d1-ul
 HAIKU_W = "@anthropic/claude-haiku-5.5"  # a decision seat whose answers Haiku writes
 GEMINI_D = "decision:google/gemini-decision-1"
 TERRA_W = "@openai/gpt-6.1-terra"  # a decision seat whose answers Terra writes
+D13 = "decision:liquid/d1.3-ultra"  # macros name it DoneThree, beside d1-ultra's Done
 ALONE = {"Sol": ("2", SOL), "Terra": ("2t", TERRA), "DeepSeek": ("3c", DEEPSEEK), "Qwen": ("3r", QWEN), "Ember": ("3m", EMBER),
          "Luna": ("3b", LUNA), "Haiku": ("3d", HAIKU), "LunaHybrid": ("3", LUNA_H), "HaikuHybrid": ("3f", HAIKU_H), "TerraHybrid": ("3t", "hybrid:openai/gpt-6.1-terra"),
          "TerraFull": ("3tf", "hybrid:openai/gpt-6.1-terra+trust_fit"), "LunaFull": ("3lf", "hybrid:openai/gpt-6-luna+trust_fit"),
@@ -32,7 +33,11 @@ ALONE = {"Sol": ("2", SOL), "Terra": ("2t", TERRA), "DeepSeek": ("3c", DEEPSEEK)
          "LunaDecH": ("d2h", LUNA_D + HAIKU_W), "DoneH": ("d1h", D1 + HAIKU_W), "JevH": ("djh", JEV + HAIKU_W),
          "GemDec": ("dg", GEMINI_D), "GemDecH": ("dgh", GEMINI_D + HAIKU_W),
          "LunaDecT": ("d2t", LUNA_D + TERRA_W), "DoneT": ("d1t", D1 + TERRA_W), "JevT": ("djt", JEV + TERRA_W),
-         "GemDecT": ("dgt", GEMINI_D + TERRA_W)}
+         "GemDecT": ("dgt", GEMINI_D + TERRA_W),
+         "DoneThree": ("d13", D13), "DoneThreeH": ("d13h", D13 + HAIKU_W), "DoneThreeT": ("d13t", D13 + TERRA_W)}
+
+
+SPELLED = {"d1.3": "DoneThree"}  # d1.3-ultra, which would otherwise share d1-ultra's DUltra
 
 
 def pct(x, places=1):
@@ -155,7 +160,7 @@ def macros(n: dict) -> dict[str, str | None]:
             m[f"{name}WrongBoardShare"] = pct(broke / total, 0) if total else None
     forfeits = [get(e, "play", "forfeits") for L in lineups.values() for e in L["entrants"].values()]
     m["NumForfeits"] = str(sum(f or 0 for f in forfeits)) if any(f is not None for f in forfeits) else None
-    for lid, mates in (("6a", "Lunas"), ("6b", "Haikus"), ("6d2", "LunaDecs"), ("6d1", "Dones"), ("6dj", "Jevs"), ("6dg", "GemDecs")):
+    for lid, mates in (("6a", "Lunas"), ("6b", "Haikus"), ("6d2", "LunaDecs"), ("6d1", "Dones"), ("6dj", "Jevs"), ("6dg", "GemDecs"), ("6d13", "DoneThrees")):
         m[f"BotVs{mates}"] = pct(get(lineups, lid, "entrants", "bot", "win_rate"))
     # Section 7: letters, judged by the bot's reader on the board before each call, and the reading gap
     models = ("Sol", "Terra", "DeepSeek", "Ember", "Qwen", "Luna", "Haiku")
@@ -254,11 +259,11 @@ def macros(n: dict) -> dict[str, str | None]:
             c = get(n, "letters", "rows", lid, key, "consonant")
             m[f"{name}ConsHit"] = pct(get(c, "hit"), 0)
             m[f"{name}ConsRule"] = pct(get(c, "rule_hit"), 0)
-    for lid, mates in (("6a", "Lunas"), ("6b", "Haikus"), ("6d2", "LunaDecs"), ("6d1", "Dones"), ("6dj", "Jevs"), ("6dg", "GemDecs")):
+    for lid, mates in (("6a", "Lunas"), ("6b", "Haikus"), ("6d2", "LunaDecs"), ("6d1", "Dones"), ("6dj", "Jevs"), ("6dg", "GemDecs"), ("6d13", "DoneThrees")):
         gaps = [p for p in get(lineups, lid, "pairwise") or [] if p["a"] == "bot"]
         m[f"BotOver{mates}"] = " and ".join(pts(g["win_rate_gap"], 0) for g in gaps) if len(gaps) == 2 else None
     aired_pairs = {(p["a"], p["b"]): p for p in get(n, "aired_bonus", "pairwise") or []}
-    for name, key in (("LunaHybrid", LUNA_H), ("HaikuHybrid", HAIKU_H), ("Done", D1), ("LunaDec", LUNA_D)):
+    for name, key in (("LunaHybrid", LUNA_H), ("HaikuHybrid", HAIKU_H), ("Done", D1), ("LunaDec", LUNA_D), ("DoneThree", D13)):
         p = aired_pairs.get((key, "bot"))
         m[f"AiredBonus{name}MinusBot"] = None if p is None else f"{pts(p['gap'], 0)} ({pts(p['ci95'][0], 0)} to {pts(p['ci95'][1], 0)})"
         m[f"AiredBonus{name}MinusBotGap"] = None if p is None else pts(p["gap"], 0)
@@ -379,7 +384,8 @@ def macros(n: dict) -> dict[str, str | None]:
         m.update(mindset(get(n, "variants", variant) or {}, label, v))
     for p in n["pairs"]:
         words = p["label"].replace("-", " ").split()
-        key = "Pair" + "".join("".join(c for c in w if c.isalpha()).capitalize() for w in words)  # TeX macro names are letters only
+        # TeX macro names are letters only, so a name that would lose its digits to another's spells them out
+        key = "Pair" + "".join(SPELLED.get(w) or "".join(c for c in w if c.isalpha()).capitalize() for w in words)
         m[key] = pts(p["diff"])
         m[key + "CI"] = f"{pts(p['ci95'][0])} to {pts(p['ci95'][1])}" if p.get("ci95") else None
     m.update(grid(n["pairs"]))

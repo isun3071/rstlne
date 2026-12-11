@@ -43,6 +43,7 @@ TERRA_HYBRID = "hybrid:openai/gpt-6.1-terra"
 FULL_TRUST = "+trust_fit"  # the hybrid variant that takes a fitting answer as the answer
 LUNA_DEC, D1, JEV = "decision:openai/gpt-6-luna-decisions", "decision:liquid/d1-ultra", "decision:typesafe/jev-1.14"
 GEMINI_DEC = "decision:google/gemini-decision-1"
+D13 = "decision:liquid/d1.3-ultra"  # Liquid AI's newer decision model (2026-11-30), beside d1-ultra
 HAIKU_WRITES = "@anthropic/claude-haiku-5.5"
 TERRA_WRITES = "@openai/gpt-6.1-terra"  # a strong reader as the solver: can it rescue a weak decider?  # a decision seat whose answers Haiku writes, in place of Luna
 PAIRS = [
@@ -104,6 +105,14 @@ PAIRS = [
     ("Terra alone minus the Jev seat with Terra writing", ("2t", TERRA), ("djt", JEV + TERRA_WRITES)),
     ("Terra alone minus the Gemini Decision seat with Terra writing", ("2t", TERRA), ("dgt", GEMINI_DEC + TERRA_WRITES)),
     ("Gemini Decision seat with Terra writing minus Luna alone", ("dgt", GEMINI_DEC + TERRA_WRITES), ("3b", LUNA)),
+    ("Luna alone minus the d1.3-ultra seat", ("3b", LUNA), ("d13", D13)),
+    ("d1.3-ultra seat minus d1-ultra seat", ("d13", D13), ("d1", D1)),
+    ("d1.3-ultra seat with Haiku writing minus with Luna writing", ("d13h", D13 + HAIKU_WRITES), ("d13", D13)),
+    ("Haiku alone minus the d1.3-ultra seat with Haiku writing", ("3d", HAIKU), ("d13h", D13 + HAIKU_WRITES)),
+    ("d1.3-ultra seat with Haiku writing minus d1-ultra seat with Haiku writing", ("d13h", D13 + HAIKU_WRITES), ("d1h", D1 + HAIKU_WRITES)),
+    ("d1.3-ultra seat with Terra writing minus with Luna writing", ("d13t", D13 + TERRA_WRITES), ("d13", D13)),
+    ("Terra alone minus the d1.3-ultra seat with Terra writing", ("2t", TERRA), ("d13t", D13 + TERRA_WRITES)),
+    ("d1.3-ultra seat with Terra writing minus d1-ultra seat with Terra writing", ("d13t", D13 + TERRA_WRITES), ("d1t", D1 + TERRA_WRITES)),
 ]
 
 
