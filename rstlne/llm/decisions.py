@@ -12,8 +12,11 @@ import httpx2
 from rstlne.llm.openrouter import DeadlineExceeded, Usage, call_with_deadline
 
 DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
-# Rate limits, server errors, upstream failures, edge timeouts, and overloaded providers.
-_RETRY_STATUS = {429, 500, 502, 503, 524, 529}
+
+
+def _retryable(status: int) -> bool:
+    """Rate limits and every server error (upstream failures, Cloudflare's 52x, overloads), as the chat client retries."""
+    return status == 429 or status >= 500
 
 
 class DecisionsError(Exception):
@@ -81,7 +84,7 @@ class DecisionClient:
                     raise
                 self._wait(attempt)
                 continue
-            if response.status_code in _RETRY_STATUS and not last:
+            if _retryable(response.status_code) and not last:
                 self._wait(attempt)
                 continue
             if response.status_code != 200:

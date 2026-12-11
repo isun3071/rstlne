@@ -81,6 +81,12 @@ def test_retries_rate_limits_overloads_and_upstream_failures():
     assert len(requests) == 4 and sleeps == [1.0, 2.0, 4.0]
 
 
+def test_retries_every_server_error_like_the_chat_client():
+    decisions, requests, sleeps = client([520, 504, 200])  # Cloudflare's unknown error, a gateway timeout
+    ask(decisions)
+    assert len(requests) == 3 and sleeps == [1.0, 2.0]
+
+
 def test_retries_dropped_connections():
     request = httpx2.Request("POST", DECISIONS_URL)
     decisions, requests, sleeps = client([httpx2.ConnectError("boom", request=request), 200])
