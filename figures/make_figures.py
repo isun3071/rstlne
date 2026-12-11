@@ -44,7 +44,7 @@ plt.rcParams.update({
 
 NAMES = {"openai/gpt-6.1-sol": "Sol", "openai/gpt-6-luna": "Luna", "anthropic/claude-haiku-5.5": "Haiku",
          "deepseek/deepseek-v4.1-flash-1017": "DeepSeek", "openai/gpt-6-luna-decisions": "Luna Decisions",
-         "liquid/d1-ultra": "d1-ultra", "liquid/d1.3-ultra": "d1.3-ultra", "typesafe/jev-1.14": "Jev", "google/gemini-decision-1": "Gemini Decision", "google/gemini-4-hydrogen": "Gemini 4 Hydrogen", "openai/gpt-6.1-terra": "Terra", "qwen/qwen3.8-flash": "Qwen 3.8 Flash",
+         "liquid/d1-ultra": "d1-ultra", "liquid/d1.3-ultra": "d1.3-ultra", "baseten/bison-1": "Bison 1", "microsoft/microsoft-decision-1.1": "Microsoft Decision", "typesafe/jev-1.14": "Jev", "google/gemini-decision-1": "Gemini Decision", "google/gemini-4-hydrogen": "Gemini 4 Hydrogen", "openai/gpt-6.1-terra": "Terra", "qwen/qwen3.8-flash": "Qwen 3.8 Flash",
          "meta/muse-ember": "Ember"}
 
 
@@ -56,7 +56,8 @@ def short(entrant):
         name = f"Hybrid (bot + {NAMES.get(slug, slug)})" + (", full trust" if variant == "trust_fit" else "")
     elif kind == "decision":
         decider, _, writer = slug.partition("@")  # a seat naming its solver: "Luna Dec. + Haiku"
-        short_names = {"openai/gpt-6-luna-decisions": "Luna Dec.", "google/gemini-decision-1": "Gemini Dec."}
+        short_names = {"openai/gpt-6-luna-decisions": "Luna Dec.", "google/gemini-decision-1": "Gemini Dec.",
+                       "microsoft/microsoft-decision-1.1": "Microsoft Dec."}
         name = (f"{short_names.get(decider, NAMES.get(decider, decider))} + {NAMES.get(writer, writer)}" if writer
                 else f"{NAMES.get(slug, slug)} seat")
     elif kind == "llm":
@@ -131,7 +132,12 @@ solo = [(F[k], key) for k, key in (("2", "openai/gpt-6.1-sol"), ("2t", "openai/g
                                      ("djt", "decision:typesafe/jev-1.14@openai/gpt-6.1-terra"),
                                      ("dgt", "decision:google/gemini-decision-1@openai/gpt-6.1-terra"),
                                      ("d13", "decision:liquid/d1.3-ultra"), ("d13h", "decision:liquid/d1.3-ultra@anthropic"),
-                                     ("d13t", "decision:liquid/d1.3-ultra@openai/gpt-6.1-terra"))
+                                     ("d13t", "decision:liquid/d1.3-ultra@openai/gpt-6.1-terra"),
+                                     ("db", "decision:baseten/bison-1"), ("dbh", "decision:baseten/bison-1@anthropic"),
+                                     ("dbt", "decision:baseten/bison-1@openai/gpt-6.1-terra"),
+                                     ("dm", "decision:microsoft/microsoft-decision-1.1"),
+                                     ("dmh", "decision:microsoft/microsoft-decision-1.1@anthropic"),
+                                     ("dmt", "decision:microsoft/microsoft-decision-1.1@openai/gpt-6.1-terra"))
         if have(k)]
 rows = []
 for folder, key in solo:
@@ -289,7 +295,13 @@ groups = [(g, F[k], key, kind) for g, k, key, kind in (
     ("Jev + Terra vs bots", "djt", "jev-1.14", "decision"),
     ("Gemini Dec. + Terra vs bots", "dgt", "gemini-decision-1", "decision"),
     ("d1.3-ultra + Haiku vs bots", "d13h", "d1.3-ultra", "decision"),
-    ("d1.3-ultra + Terra vs bots", "d13t", "d1.3-ultra", "decision")) if have(k)]
+    ("d1.3-ultra + Terra vs bots", "d13t", "d1.3-ultra", "decision"),
+    ("Bison 1 seat vs bots", "db", "bison-1", "decision"),
+    ("Bison 1 + Haiku vs bots", "dbh", "bison-1", "decision"),
+    ("Bison 1 + Terra vs bots", "dbt", "bison-1", "decision"),
+    ("Microsoft Dec. seat vs bots", "dm", "microsoft-decision-1.1", "decision"),
+    ("Microsoft Dec. + Haiku vs bots", "dmh", "microsoft-decision-1.1", "decision"),
+    ("Microsoft Dec. + Terra vs bots", "dmt", "microsoft-decision-1.1", "decision")) if have(k)]
 data = [(g, kind, per_round(f, key), per_round(f, "bot")) for g, f, key, kind in groups]
 fig, axes = plt.subplots(1, 2, figsize=(12, 0.62 * len(data) + 2.2))
 fig.subplots_adjust(left=0.19, right=0.95, top=0.84, bottom=0.12, wspace=0.62)
@@ -440,13 +452,21 @@ rows7 = [(name, k, pick, kind) for name, k, pick, kind in (
          ("d1.3-ultra seat", "d13", lambda s: s["kind"] == "decision", "decision"),
          ("d1.3-ultra + Haiku", "d13h", lambda s: s["kind"] == "decision", "decision"),
          ("d1.3-ultra + Terra", "d13t", lambda s: s["kind"] == "decision", "decision"),
+         ("Bison 1 seat", "db", lambda s: s["kind"] == "decision", "decision"),
+         ("Bison 1 + Haiku", "dbh", lambda s: s["kind"] == "decision", "decision"),
+         ("Bison 1 + Terra", "dbt", lambda s: s["kind"] == "decision", "decision"),
+         ("Microsoft Dec. seat", "dm", lambda s: s["kind"] == "decision", "decision"),
+         ("Microsoft Dec. + Haiku", "dmh", lambda s: s["kind"] == "decision", "decision"),
+         ("Microsoft Dec. + Terra", "dmt", lambda s: s["kind"] == "decision", "decision"),
          ("Bot, against two Lunas", "6a", lambda s: s["kind"] == "bot", "bot"),
          ("Bot, against two Haikus", "6b", lambda s: s["kind"] == "bot", "bot"),
          ("Bot, against two d1-ultras", "6d1", lambda s: s["kind"] == "bot", "bot"),
          ("Bot, against two Luna Dec.", "6d2", lambda s: s["kind"] == "bot", "bot"),
          ("Bot, against two Jevs", "6dj", lambda s: s["kind"] == "bot", "bot"),
          ("Bot, against two Gemini Dec.", "6dg", lambda s: s["kind"] == "bot", "bot"),
-         ("Bot, against two d1.3-ultras", "6d13", lambda s: s["kind"] == "bot", "bot")) if have(k)]
+         ("Bot, against two d1.3-ultras", "6d13", lambda s: s["kind"] == "bot", "bot"),
+         ("Bot, against two Bisons", "6db", lambda s: s["kind"] == "bot", "bot"),
+         ("Bot, against two Microsoft Dec.", "6dm", lambda s: s["kind"] == "bot", "bot")) if have(k)]
 rows7 = [(name, F[k], pick, kind) for name, k, pick, kind in rows7]  # (name, folder, pick, kind) from here on
 RAMP = ["#104281", "#2a78d6", "#86b6ef"]  # 1st, 2nd, 3rd: one hue, darkest first
 fig, ax = plt.subplots(figsize=(11, 0.6 * len(rows7) + 2.6))

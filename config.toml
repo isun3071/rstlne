@@ -166,7 +166,7 @@ models = [
     "meta/muse-ember",
 ]
 decision_models = ["openai/gpt-6-luna-decisions", "liquid/d1-ultra", "typesafe/jev-1.14", "google/gemini-decision-1",
-                   "liquid/d1.3-ultra"]
+                   "liquid/d1.3-ultra", "baseten/bison-1", "microsoft/microsoft-decision-1.1"]
 idle_minutes = 5  # a game no page has watched this long is stopped, its log kept: models' games stop spending
 
 [providers]
@@ -211,6 +211,8 @@ slugs = [
     "google/gemini-4-hydrogen",  # Google's cheapest Gemini 4 chat model (2026-11-12), $1.50 / $7.50 list; trial before a lineup
     "google/gemini-decision-1",  # Google's first decision model (2026-11-11), served by Google AI Studio; snapshot gemini-decision-1-20261111
     "liquid/d1.3-ultra",  # Liquid AI's newest decision model (2026-11-30), $0.042/M in, free out; reported first on Artificial Analysis's Decision Index v2.1; snapshot d1.3-ultra-20261130
+    "baseten/bison-1",  # Baseten's decision model (2026-11-20), 31B on Gemma 4 31B, $0.10/M in, free out; served by BaseTen alone; snapshot bison-1-20261120
+    "microsoft/microsoft-decision-1.1",  # Microsoft's decision model (2026-11-17), $0.042/M in, free out; served by Azure alone; snapshot microsoft-decision-1.1-20261117
     # backups
     "qwen/qwen3.8-flash",
     "z-ai/glm-5.3-flash",

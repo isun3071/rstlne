@@ -41,6 +41,14 @@ default = "v6"
 "d13h" = { folder = "seed707-d806645f", label = "d1.3-ultra + Haiku · bot · bot" }
 "d13t" = { folder = "seed707-873a3819", label = "d1.3-ultra + Terra · bot · bot" }
 "6d13" = { folder = "seed707-de6dfea8", label = "bot · d1.3-ultra · d1.3-ultra" }
+"db" = { folder = "seed707-c52a7c6d", label = "Bison 1 · bot · bot" }
+"dbh" = { folder = "seed707-f16ffe3f", label = "Bison 1 + Haiku · bot · bot" }
+"dbt" = { folder = "seed707-895dc1ae", label = "Bison 1 + Terra · bot · bot" }
+"6db" = { folder = "seed707-0a656646", label = "bot · Bison 1 · Bison 1" }
+"dm" = { folder = "seed707-5d43a575", label = "Microsoft Decision · bot · bot" }
+"dmh" = { folder = "seed707-c41d7bab", label = "Microsoft Dec. + Haiku · bot · bot" }
+"dmt" = { folder = "seed707-4e5b30a8", label = "Microsoft Dec. + Terra · bot · bot" }
+"6dm" = { folder = "seed707-4d89247a", label = "bot · Microsoft Dec. · Microsoft Dec." }
 
 [v4]
 "1" = { folder = "seed707-d7589355", label = "Sol · DeepSeek · Haiku" }

@@ -44,6 +44,8 @@ FULL_TRUST = "+trust_fit"  # the hybrid variant that takes a fitting answer as t
 LUNA_DEC, D1, JEV = "decision:openai/gpt-6-luna-decisions", "decision:liquid/d1-ultra", "decision:typesafe/jev-1.14"
 GEMINI_DEC = "decision:google/gemini-decision-1"
 D13 = "decision:liquid/d1.3-ultra"  # Liquid AI's newer decision model (2026-11-30), beside d1-ultra
+BISON = "decision:baseten/bison-1"  # Baseten's decision model (2026-11-20)
+MS_DEC = "decision:microsoft/microsoft-decision-1.1"  # Microsoft's decision model (2026-11-17)
 HAIKU_WRITES = "@anthropic/claude-haiku-5.5"
 TERRA_WRITES = "@openai/gpt-6.1-terra"  # a strong reader as the solver: can it rescue a weak decider?  # a decision seat whose answers Haiku writes, in place of Luna
 PAIRS = [
@@ -113,6 +115,18 @@ PAIRS = [
     ("d1.3-ultra seat with Terra writing minus with Luna writing", ("d13t", D13 + TERRA_WRITES), ("d13", D13)),
     ("Terra alone minus the d1.3-ultra seat with Terra writing", ("2t", TERRA), ("d13t", D13 + TERRA_WRITES)),
     ("d1.3-ultra seat with Terra writing minus d1-ultra seat with Terra writing", ("d13t", D13 + TERRA_WRITES), ("d1t", D1 + TERRA_WRITES)),
+    ("Luna alone minus the Bison seat", ("3b", LUNA), ("db", BISON)),
+    ("Luna Decisions seat minus Bison seat", ("d2", LUNA_DEC), ("db", BISON)),
+    ("Bison seat with Haiku writing minus with Luna writing", ("dbh", BISON + HAIKU_WRITES), ("db", BISON)),
+    ("Haiku alone minus the Bison seat with Haiku writing", ("3d", HAIKU), ("dbh", BISON + HAIKU_WRITES)),
+    ("Bison seat with Terra writing minus with Luna writing", ("dbt", BISON + TERRA_WRITES), ("db", BISON)),
+    ("Terra alone minus the Bison seat with Terra writing", ("2t", TERRA), ("dbt", BISON + TERRA_WRITES)),
+    ("Luna alone minus the Microsoft Decision seat", ("3b", LUNA), ("dm", MS_DEC)),
+    ("Luna Decisions seat minus Microsoft Decision seat", ("d2", LUNA_DEC), ("dm", MS_DEC)),
+    ("Microsoft Decision seat with Haiku writing minus with Luna writing", ("dmh", MS_DEC + HAIKU_WRITES), ("dm", MS_DEC)),
+    ("Haiku alone minus the Microsoft Decision seat with Haiku writing", ("3d", HAIKU), ("dmh", MS_DEC + HAIKU_WRITES)),
+    ("Microsoft Decision seat with Terra writing minus with Luna writing", ("dmt", MS_DEC + TERRA_WRITES), ("dm", MS_DEC)),
+    ("Terra alone minus the Microsoft Decision seat with Terra writing", ("2t", TERRA), ("dmt", MS_DEC + TERRA_WRITES)),
 ]
 
 
